@@ -1,0 +1,89 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tesseractpro"
+dynamic = ["version"]
+description = "Official Python client for the Tesseract Pro API (REST and realtime)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Tesseract Pro" }]
+keywords = ["tesseract pro", "market data", "charts", "api", "client"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Framework :: AsyncIO",
+  "Typing :: Typed",
+]
+dependencies = [
+  "httpx>=0.27,<1",
+  "pydantic>=2.11,<3",
+  "typing-extensions>=4.12",
+  "centrifuge-python>=0.7,<0.8",
+]
+
+[project.urls]
+Homepage = "https://tesseractpro.io"
+Source = "https://github.com/tesseractpro-io/tesseractpro-python"
+Issues = "https://github.com/tesseractpro-io/tesseractpro-python/issues"
+
+[dependency-groups]
+dev = [
+  # Code generation (make generate) needs Python 3.11+; the library itself runs on 3.10.
+  "datamodel-code-generator==0.114.0; python_version >= '3.11'",
+  "jsonschema>=4.23",
+  "referencing>=0.35",
+  "pyyaml>=6",
+  "types-jsonschema",
+  "types-PyYAML",
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+  "websockets>=15",
+  "mypy>=1.13",
+  "ruff>=0.8",
+]
+
+[tool.hatch.version]
+path = "src/tesseractpro/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tesseractpro"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/tesseractpro", "spec", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests", "examples", "scripts"]
+extend-exclude = ["src/tesseractpro/_generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "A", "C4", "SIM", "RUF", "ASYNC", "PT"]
+
+[tool.mypy]
+strict = true
+python_version = "3.10"
+files = ["src", "tests", "examples", "scripts"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["centrifuge", "centrifuge.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]

@@ -1,0 +1,14 @@
+[
+  {
+    "type": "layout.deleted",
+    "v": 1,
+    "data": {
+      "origin": {
+        "source": "app",
+        "key_id": null
+      },
+      "occurred_at": "2026-12-18T11:00:00Z",
+      "layout_id": "6a1e9c3b-2d4f-4b8a-9c0d-1e2f3a4b5c6d"
+    }
+  }
+]
