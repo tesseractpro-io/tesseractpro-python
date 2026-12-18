@@ -1,0 +1,6 @@
+[
+  {
+    "field": "constants.width",
+    "message": "must be at most 10"
+  }
+]
