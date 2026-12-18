@@ -1,0 +1,123 @@
+name: Spec sync
+
+# Fetches the published API contract daily. When it differs from spec/, the
+# job regenerates the models, runs the checks and opens a pull request
+# "feat(spec): API spec <version>". Failing checks on that pull request (for
+# example a new operationId without a method) are the signal to finish it by
+# hand.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: spec-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync spec/ with the published spec
+    if: github.repository == 'tesseractpro-io/tesseractpro-python'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # push the sync branch
+      pull-requests: write # open the pull request
+      actions: write # start CI on the sync branch
+    env:
+      SPEC_BASE_URL: ${{ vars.SPEC_BASE_URL || 'https://api.tesseractpro.io/v1' }}
+      UV_LOCKED: "1"
+      PYTHON: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true # the job pushes the sync branch
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          activate-environment: true
+          enable-cache: false
+      - run: uv sync
+
+      - name: Fetch the published spec
+        id: fetch
+        run: |
+          status=0
+          scripts/sync-spec.sh --url "$SPEC_BASE_URL" || status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "::notice::$SPEC_BASE_URL does not serve the spec yet; nothing to sync."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ "$status" -eq 0 ] || exit "$status"
+          if git diff --quiet -- spec/openapi spec/asyncapi; then
+            echo "spec/ matches the published spec."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=$(sed -n 's/^openapi: //p' spec/VERSION)
+          hash=$(cat spec/openapi/v1.yaml spec/asyncapi/v1.yaml | sha256sum | cut -c1-12)
+          {
+            echo "changed=true"
+            echo "version=$version"
+            echo "branch=spec-sync/$version-$hash"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Skip when this spec already has a branch
+        id: existing
+        if: steps.fetch.outputs.changed == 'true'
+        env:
+          BRANCH: ${{ steps.fetch.outputs.branch }}
+        run: |
+          if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
+            echo "::notice::Branch $BRANCH already proposes this spec."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Regenerate and check
+        id: check
+        if: steps.fetch.outputs.changed == 'true' && steps.existing.outputs.exists == 'false'
+        run: |
+          make generate
+          if make check > check.log 2>&1; then
+            echo "result=passed" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=failed" >> "$GITHUB_OUTPUT"
+          fi
+          tail -n 40 check.log
+          rm check.log
+
+      - name: Open the pull request
+        if: steps.check.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.fetch.outputs.branch }}
+          VERSION: ${{ steps.fetch.outputs.version }}
+          RESULT: ${{ steps.check.outputs.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="feat(spec): API spec $VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add spec src/tesseractpro/_generated
+          git commit -m "$title"
+          git push origin "$BRANCH"
+          body=$(cat <<EOF
+          The published spec at $SPEC_BASE_URL differs from \`spec/\`. This pull request copies it
+          (\`scripts/sync-spec.sh --url\`) and regenerates \`src/tesseractpro/_generated/\`.
+
+          \`make check\` in the [sync run]($RUN_URL): **$RESULT**.
+
+          When it fails, finish the pull request by hand: a new \`operationId\` needs a method on
+          both clients and an entry in \`tests/test_operations.py\`, a new schema needs a fixture
+          in \`spec/fixtures/\`. CI runs on this branch through a dispatch from the sync job.
+          EOF
+          )
+          gh pr create --base main --head "$BRANCH" --title "$title" --body "$body"
+          gh workflow run ci.yml --ref "$BRANCH"

@@ -278,8 +278,8 @@ names its version). Versions are 0.x until the API is generally available.
 See [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 
 ```sh
-python -m venv .venv && .venv/bin/pip install -e . --group dev   # pip 25.1+
-make check PYTHON=.venv/bin/python                               # ruff, mypy --strict, pytest
+uv sync                                    # or: pip install -e . --group dev (pip 25.1+)
+make check PYTHON=.venv/bin/python         # ruff, mypy --strict, pytest
 ```
 
 ## License
