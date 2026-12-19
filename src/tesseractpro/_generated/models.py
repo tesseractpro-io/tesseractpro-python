@@ -453,6 +453,12 @@ class Problem(APIModel):
     """
     With `validation-failed`, one entry per invalid field.
     """
+    blocked_until: AwareDatetime | None = None
+    """
+    With `api-key-blocked` or `api-access-suspended`, when the block
+    ends on its own; absent when it lasts until Tesseract Pro lifts it.
+
+    """
 
 
 class Me(APIModel):
