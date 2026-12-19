@@ -13,13 +13,18 @@ from tesseractpro.types import (
     Chart,
     Drawing,
     DrawingTool,
+    Fill,
     Layout,
     LayoutSummary,
     Market,
     Me,
+    Order,
     PointDict,
+    Position,
     Quote,
     RealtimeToken,
+    TradingAccount,
+    TradingBalance,
 )
 
 from . import spec
@@ -28,6 +33,8 @@ from .mock_api import MockAPI
 LAYOUT = "3f6c1d2e-8a4b-4c3d-9e1f-2a3b4c5d6e7f"
 DRAWING = "0c4d2a1b-6e8f-4a0b-9c1d-2e3f4a5b6c7d"
 TOOL = "7f0c6a52-2b8e-4c41-9a51-0d2f3c8e9b10"
+ACCOUNT = "8a3e5c1f-2b4d-4e6f-9a1b-3c5d7e9f0a2b"
+ORDER = "4f2a9c7e-1b3d-4e5f-8a6b-7c9d0e1f2a3b"
 POINTS: list[PointDict] = [
     {"time": 1765958400000.0, "price": 101250.5},
     {"time": 1766044800000.0, "price": 1.0},
@@ -153,6 +160,128 @@ OPERATIONS: dict[str, tuple[str, SyncCall, AsyncCall, type]] = {
         lambda c: c.realtime_tokens.create(),
         RealtimeToken,
     ),
+    "listTradingAccounts": (
+        "trading.accounts.list",
+        lambda c: c.trading.accounts.list(),
+        lambda c: c.trading.accounts.list(),
+        TradingAccount,
+    ),
+    "createTradingAccount": (
+        "trading.accounts.create",
+        lambda c: c.trading.accounts.create(
+            name="Breakout plan", market_type="futures", initial_balance=50000
+        ),
+        lambda c: c.trading.accounts.create(
+            name="Breakout plan", market_type="futures", initial_balance=50000
+        ),
+        TradingAccount,
+    ),
+    "getTradingAccount": (
+        "trading.accounts.get",
+        lambda c: c.trading.accounts.get(ACCOUNT),
+        lambda c: c.trading.accounts.get(ACCOUNT),
+        TradingAccount,
+    ),
+    "deleteTradingAccount": (
+        "trading.accounts.delete",
+        lambda c: c.trading.accounts.delete(ACCOUNT),
+        lambda c: c.trading.accounts.delete(ACCOUNT),
+        type(None),
+    ),
+    "resetTradingAccount": (
+        "trading.accounts.reset",
+        lambda c: c.trading.accounts.reset(ACCOUNT),
+        lambda c: c.trading.accounts.reset(ACCOUNT),
+        TradingAccount,
+    ),
+    "getTradingBalance": (
+        "trading.accounts.balance",
+        lambda c: c.trading.accounts.balance(ACCOUNT),
+        lambda c: c.trading.accounts.balance(ACCOUNT),
+        TradingBalance,
+    ),
+    "listPositions": (
+        "trading.positions.list",
+        lambda c: c.trading.positions.list(ACCOUNT),
+        lambda c: c.trading.positions.list(ACCOUNT),
+        Position,
+    ),
+    "getPosition": (
+        "trading.positions.get",
+        lambda c: c.trading.positions.get(ACCOUNT, "btcusdt"),
+        lambda c: c.trading.positions.get(ACCOUNT, "btcusdt"),
+        Position,
+    ),
+    "updatePosition": (
+        "trading.positions.update",
+        lambda c: c.trading.positions.update(
+            ACCOUNT, "btcusdt", stop_loss_price=99500, take_profit_price=None
+        ),
+        lambda c: c.trading.positions.update(
+            ACCOUNT, "btcusdt", stop_loss_price=99500, take_profit_price=None
+        ),
+        Position,
+    ),
+    "closePosition": (
+        "trading.positions.close",
+        lambda c: c.trading.positions.close(ACCOUNT, "btcusdt"),
+        lambda c: c.trading.positions.close(ACCOUNT, "btcusdt"),
+        Order,
+    ),
+    "listOrders": (
+        "trading.orders.list",
+        lambda c: c.trading.orders.list(ACCOUNT, state="closed", market="btcusdt", limit=10),
+        lambda c: c.trading.orders.list(ACCOUNT, state="closed", market="btcusdt", limit=10),
+        Order,
+    ),
+    "placeOrder": (
+        "trading.orders.place",
+        lambda c: c.trading.orders.place(
+            ACCOUNT,
+            market="btcusdt",
+            side="buy",
+            type="limit",
+            quantity=0.05,
+            price=101000,
+            post_only=True,
+            leverage=10,
+        ),
+        lambda c: c.trading.orders.place(
+            ACCOUNT,
+            market="btcusdt",
+            side="buy",
+            type="limit",
+            quantity=0.05,
+            price=101000,
+            post_only=True,
+            leverage=10,
+        ),
+        Order,
+    ),
+    "getOrder": (
+        "trading.orders.get",
+        lambda c: c.trading.orders.get(ACCOUNT, ORDER),
+        lambda c: c.trading.orders.get(ACCOUNT, ORDER),
+        Order,
+    ),
+    "modifyOrder": (
+        "trading.orders.modify",
+        lambda c: c.trading.orders.modify(ACCOUNT, ORDER, price=100500),
+        lambda c: c.trading.orders.modify(ACCOUNT, ORDER, price=100500),
+        Order,
+    ),
+    "cancelOrder": (
+        "trading.orders.cancel",
+        lambda c: c.trading.orders.cancel(ACCOUNT, ORDER),
+        lambda c: c.trading.orders.cancel(ACCOUNT, ORDER),
+        Order,
+    ),
+    "listFills": (
+        "trading.fills.list",
+        lambda c: c.trading.fills.list(ACCOUNT, market="btcusdt", realized=True, limit=50),
+        lambda c: c.trading.fills.list(ACCOUNT, market="btcusdt", realized=True, limit=50),
+        Fill,
+    ),
 }
 
 
@@ -212,3 +341,59 @@ def test_request_details(client: TesseractPro, api: MockAPI) -> None:
     assert create.body["global"] is True
     assert "hidden" not in create.body
     assert create.request.headers["User-Agent"].startswith("tesseractpro-python/")
+
+
+def test_trading_request_details(client: TesseractPro, api: MockAPI) -> None:
+    client.trading.accounts.create(name="Spot", market_type="spot")
+    client.trading.orders.place(
+        ACCOUNT,
+        market="btcusdt",
+        side="sell",
+        type="oco",
+        quantity=0.1,
+        price=106000,
+        stop_price=99500,
+        reduce_only=True,
+        idempotency_key="oco-1",
+    )
+    client.trading.positions.update(ACCOUNT, "btcusdt", take_profit_price=None)
+    client.trading.fills.list(ACCOUNT, realized=False)
+    client.trading.orders.list(ACCOUNT)
+    create, place, update, fills, orders = api.calls
+    assert create.body == {"name": "Spot", "market_type": "spot"}
+    assert place.body == {
+        "market": "btcusdt",
+        "side": "sell",
+        "type": "oco",
+        "quantity": 0.1,
+        "price": 106000,
+        "stop_price": 99500,
+        "reduce_only": True,
+    }
+    assert place.request.headers["Idempotency-Key"] == "oco-1"
+    # None removes the take profit; the stop loss, not passed, stays as it is.
+    assert update.body == {"take_profit_price": None}
+    assert fills.query == {"realized": False}
+    assert orders.query == {}
+
+
+def test_oco_placement_returns_both_orders(client: TesseractPro, api: MockAPI) -> None:
+    api.queue("placeOrder", body=spec.fixtures("OrderPlacement")[1])
+    orders = client.trading.orders.place(
+        ACCOUNT,
+        market="btcusdt",
+        side="sell",
+        type="oco",
+        quantity=0.1,
+        price=106000,
+        stop_price=99500,
+    )
+    assert [o.type for o in orders] == ["limit", "stop"]
+    assert orders[0].group_id == orders[1].group_id
+
+
+def test_trading_updates_need_a_field(client: TesseractPro) -> None:
+    with pytest.raises(ValueError, match="stop_loss_price"):
+        client.trading.positions.update(ACCOUNT, "btcusdt")
+    with pytest.raises(ValueError, match="price"):
+        client.trading.orders.modify(ACCOUNT, ORDER)

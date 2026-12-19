@@ -20,6 +20,7 @@ from .resources.account import Me, RealtimeTokens
 from .resources.drawings import Drawings, DrawingTools
 from .resources.layouts import Layouts
 from .resources.markets import Markets
+from .resources.trading import Trading
 
 __all__ = ["TesseractPro"]
 
@@ -40,6 +41,7 @@ class TesseractPro:
     layouts: Layouts
     drawing_tools: DrawingTools
     drawings: Drawings
+    trading: Trading
     realtime_tokens: RealtimeTokens
 
     def __init__(
@@ -70,6 +72,7 @@ class TesseractPro:
         self.layouts = Layouts(self)
         self.drawing_tools = DrawingTools(self)
         self.drawings = Drawings(self)
+        self.trading = Trading(self)
         self.realtime_tokens = RealtimeTokens(self)
 
     @property

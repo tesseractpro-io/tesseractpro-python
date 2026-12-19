@@ -1,0 +1,9 @@
+[
+  {
+    "stop_loss_price": 99500,
+    "take_profit_price": 106000
+  },
+  {
+    "take_profit_price": null
+  }
+]

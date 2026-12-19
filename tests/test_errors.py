@@ -12,12 +12,16 @@ from tesseractpro import (
     BadRequestError,
     ConflictError,
     NotFoundError,
+    OrderRejectedError,
     PermissionDeniedError,
     PlanRequiredError,
     PreconditionFailedError,
     RateLimitError,
     ServerError,
     TesseractPro,
+    TradingAccountDisabledError,
+    TradingDisabledError,
+    TradingSuspendedError,
     ValidationError,
 )
 
@@ -25,6 +29,7 @@ from .mock_api import MockAPI
 
 LAYOUT = "3f6c1d2e-8a4b-4c3d-9e1f-2a3b4c5d6e7f"
 DRAWING = "0c4d2a1b-6e8f-4a0b-9c1d-2e3f4a5b6c7d"
+ACCOUNT = "8a3e5c1f-2b4d-4e6f-9a1b-3c5d7e9f0a2b"
 
 
 @pytest.mark.parametrize(
@@ -147,6 +152,71 @@ async def test_timeout_is_typed(aclient: AsyncTesseractPro, api: MockAPI) -> Non
         api.queue_raw("getMe", fail)
     with pytest.raises(APITimeoutError):
         await aclient.me.get()
+
+
+def _place(client: TesseractPro) -> None:
+    client.trading.orders.place(
+        ACCOUNT, market="btcusdt", side="buy", type="limit", quantity=0.05, price=101000
+    )
+
+
+def test_order_rejected_carries_the_reason(client: TesseractPro, api: MockAPI) -> None:
+    api.problem(
+        "placeOrder",
+        422,
+        "order-rejected",
+        detail="A buy limit at or above the market would fill at once.",
+        reason="limit-would-fill",
+    )
+    with pytest.raises(OrderRejectedError) as raised:
+        _place(client)
+    assert raised.value.reason == "limit-would-fill"
+    assert isinstance(raised.value, ValidationError)
+    assert raised.value.status == 422
+
+
+def test_order_rejected_with_a_reason_added_later(client: TesseractPro, api: MockAPI) -> None:
+    # Reasons may be added within v1; the mock only serves the current ones.
+    body = {
+        "type": "https://api.tesseractpro.io/problems/order-rejected",
+        "title": "The order is rejected",
+        "status": 422,
+        "code": "order-rejected",
+        "request_id": "req_test",
+        "reason": "some-new-reason",
+    }
+    api.queue_raw("cancelOrder", lambda r: httpx.Response(422, json=body))
+    with pytest.raises(OrderRejectedError) as raised:
+        client.trading.orders.cancel(ACCOUNT, DRAWING)
+    assert raised.value.reason == "some-new-reason"
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "error", "base"),
+    [
+        (403, "trading-suspended", TradingSuspendedError, PermissionDeniedError),
+        (403, "trading-account-disabled", TradingAccountDisabledError, PermissionDeniedError),
+        (403, "insufficient-scope", PermissionDeniedError, PermissionDeniedError),
+        (422, "validation-failed", ValidationError, ValidationError),
+        (503, "trading-disabled", TradingDisabledError, ServerError),
+    ],
+)
+def test_trading_problem_codes_are_typed(
+    client: TesseractPro,
+    api: MockAPI,
+    status: int,
+    code: str,
+    error: type[APIError],
+    base: type[APIError],
+) -> None:
+    # A 503 is retried first; queue one answer per attempt.
+    for _ in range(3 if status == 503 else 1):
+        api.problem("placeOrder", status, code, headers={"Retry-After": "1"})
+    with pytest.raises(error) as raised:
+        _place(client)
+    assert type(raised.value) is error
+    assert isinstance(raised.value, base)
+    assert raised.value.code == code
 
 
 async def test_async_errors_are_typed(aclient: AsyncTesseractPro, api: MockAPI) -> None:

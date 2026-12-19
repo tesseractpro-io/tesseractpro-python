@@ -126,6 +126,10 @@ CHANNEL_TYPES = {
     "trades": _realtime._TRADES_TYPES,
     "layouts": _realtime._LAYOUT_TYPES,
     "drawings": _realtime._DRAWING_TYPES,
+    "orders": _realtime._ORDER_TYPES,
+    "fills": _realtime._FILL_TYPES,
+    "positions": _realtime._POSITION_TYPES,
+    "tradingAccounts": _realtime._TRADING_ACCOUNT_TYPES,
 }
 
 

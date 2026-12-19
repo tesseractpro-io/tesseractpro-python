@@ -1,8 +1,8 @@
 # tesseractpro-python
 
 Official Python client for the [Tesseract Pro](https://tesseractpro.io) API: market data,
-layouts, charts and drawings over REST, and live quotes, candles, trades, layout and drawing
-events over the realtime WebSocket.
+layouts, charts, drawings and paper trading over REST, and live quotes, candles, trades,
+layout, drawing and trading events over the realtime WebSocket.
 
 - Sync (`TesseractPro`) and async (`AsyncTesseractPro`) clients, fully typed
 - Every operation of the API, with typed errors per problem code
@@ -102,8 +102,12 @@ HTTP client with `close()` (`await client.close()`) or a `with` / `async with` b
 | `client.layouts.charts` | `get(layout_id, chart_id)`, `update(layout_id, chart_id, market=…, timeframe=…)` | `layouts:read`, `layouts:write` |
 | `client.drawing_tools` | `list()` | `drawings:read` |
 | `client.drawings` | `list(layout_id, market=…)`, `create(layout_id, …)`, `get(id)`, `update(id, …)`, `delete(id)` | `drawings:read`, `drawings:write` |
+| `client.trading.accounts` | `list()`, `create(name=…, market_type=…)`, `get(id)`, `delete(id)`, `reset(id)`, `balance(id)` | `trading:read`, `trading:write` |
+| `client.trading.orders` | `list(account_id, state=…)`, `place(account_id, …)`, `get(account_id, order_id)`, `modify(account_id, order_id, …)`, `cancel(account_id, order_id)` | `trading:read`, `trading:write` |
+| `client.trading.positions` | `list(account_id)`, `get(account_id, market)`, `update(account_id, market, stop_loss_price=…, take_profit_price=…)`, `close(account_id, market)` | `trading:read`, `trading:write` |
+| `client.trading.fills` | `list(account_id, market=…, realized=…)` | `trading:read` |
 | `client.realtime_tokens` | `create()` | any |
-| `client.realtime()` | `quotes(market)`, `candles(market, timeframe)`, `trades(market)`, `layouts()`, `drawings()` | per channel |
+| `client.realtime()` | `quotes(market)`, `candles(market, timeframe)`, `trades(market)`, `layouts()`, `drawings()`, `orders()`, `fills()`, `positions()`, `trading_accounts()` | per channel |
 
 Responses are Pydantic models from `tesseractpro.types`. Unknown fields are ignored and fields
 documented as open sets accept values added later, so the client keeps working when the API
@@ -134,19 +138,21 @@ Every non-2xx response raises a subclass of `tesseractpro.APIError` with `status
 
 | Error | Status | Codes |
 |---|---|---|
-| `BadRequestError` | 400 | `invalid-request` |
+| `BadRequestError` | 400 | `invalid-request`, `idempotency-key-required` |
 | `AuthenticationError` | 401 | `unauthenticated`, `invalid-api-key`, `api-key-expired` |
 | `PlanRequiredError` | 402 | `plan-required` |
-| `PermissionDeniedError` | 403 | `insufficient-scope` (with `scope`), `api-key-blocked`, `api-access-suspended`, `account-blocked` |
+| `PermissionDeniedError` | 403 | `insufficient-scope` (with `scope`), `api-key-blocked`, `api-access-suspended`, `account-blocked`; `TradingSuspendedError`: `trading-suspended`; `TradingAccountDisabledError`: `trading-account-disabled` |
 | `NotFoundError` | 404 | `not-found`, `trades-not-recorded` |
 | `ConflictError` | 409 | `idempotency-in-progress` |
 | `PreconditionFailedError` | 412 | `precondition-failed` (with `current_etag`) |
-| `ValidationError` | 422 | `validation-failed` (with `errors`), `unsupported-timeframe`, `idempotency-key-reused` |
+| `ValidationError` | 422 | `validation-failed` (with `errors`), `unsupported-timeframe`, `idempotency-key-reused`; `OrderRejectedError`: `order-rejected` (with `reason`) |
 | `RateLimitError` | 429 | `rate-limited` (with `retry_after`) |
-| `ServerError` | 5xx | `internal`, `unavailable` |
+| `ServerError` | 5xx | `internal`, `unavailable`; `TradingDisabledError`: `trading-disabled` |
 
-Requests that get no response raise `APIConnectionError` (`APITimeoutError` on a timeout).
-All errors derive from `TesseractProError`.
+The classes after a semicolon are subclasses of the one on their row, so
+`except PermissionDeniedError` also catches `TradingSuspendedError`. Requests that get no
+response raise `APIConnectionError` (`APITimeoutError` on a timeout). All errors derive from
+`TesseractProError`.
 
 ```python
 from tesseractpro import PermissionDeniedError, ValidationError
@@ -176,10 +182,12 @@ the error is raised with its `retry_after`.
 ### Idempotency
 
 Every `POST` sends a UUIDv4 `Idempotency-Key`, reused by its retries, so a retried create
-never draws twice. Pass your own to make a create safe across process restarts:
+never draws twice and a retried order is never placed twice. Pass your own to make a create
+safe across process restarts:
 
 ```python
 client.drawings.create(layout_id, …, idempotency_key=f"signal-{signal_id}")
+client.trading.orders.place(account_id, …, idempotency_key=f"signal-{signal_id}")
 ```
 
 ### Concurrency
@@ -212,6 +220,54 @@ Timeframe(4, "h")          # str() is "4h"
 Timeframe.parse("1D")      # raises TimeframeError (a ValueError) for "1d" or "0.5"
 ```
 
+## Paper trading
+
+`client.trading` trades paper accounts: play money at live prices, the same accounts, orders
+and positions as the Trading panel in the app. Nothing reaches a broker. The key needs
+`trading:read` to read and `trading:write` to trade.
+
+```python
+from tesseractpro import OrderRejectedError, TesseractPro, quantity_from_amount, round_to_tick
+
+client = TesseractPro()
+account = client.trading.accounts.create(name="Breakout plan", market_type="futures")
+market = client.markets.get("btcusdt")
+price = client.markets.quotes("btcusdt")[0].price
+
+try:
+    (order,) = client.trading.orders.place(
+        account.id,
+        market="btcusdt",
+        side="buy",
+        type="limit",
+        quantity=quantity_from_amount(1000, price, market.lot_size),  # $1000 worth
+        price=round_to_tick(price * 0.98, market.precision),
+        leverage=10,
+    )
+except OrderRejectedError as error:
+    print("rejected:", error.reason)  # insufficient-margin, limit-would-fill, …
+```
+
+- **Orders**: `type` is `market`, `limit`, `stop`, `stop_limit`, `oco` or `trailing_stop`;
+  `place()` returns a list with the new order, or both orders of an `oco`. `modify()` moves an
+  open order's `price`, `stop_price` or `activation_price`; `cancel()` returns the cancelled
+  order and the other orders of its group. Every order fills completely, in one fill.
+- **Positions**: one per market. `update(account_id, market, stop_loss_price=…,
+  take_profit_price=…)` sets or moves them; `None` removes one, and one not passed stays as
+  it is. `close()` closes the whole position with a market order and never opens the other
+  side; to close part of it, place a `reduce_only` order on the other side.
+- **Grid**: quantities must be whole multiples of the market's `lot_size` and prices must be
+  on its tick (`10^-precision`); the API refuses off-grid values instead of rounding them.
+  `quantity_from_amount(amount, price, lot_size)` sizes an order in dollars, rounded down to
+  the lot; `round_to_tick(price, precision)` puts a price on the tick;
+  `required_margin(quantity, price, leverage)` and
+  `estimated_liquidation_price(side, entry_price, leverage)` do the panel's margin and
+  liquidation arithmetic.
+- **Idempotency**: `accounts.create()`, `accounts.reset()`, `orders.place()` and
+  `positions.close()` require an `Idempotency-Key`; the client sends one (see above).
+- **Limits**: trading writes have their own budget, `client.me.get().rate_limits.orders_per_minute`
+  per key.
+
 ## Realtime
 
 `client.realtime()` opens a WebSocket connection for the key. It gets a 15-minute token from
@@ -226,11 +282,18 @@ events:
 | `trades(market)` | `TradesEnvelope` |
 | `layouts()` | `LayoutEnvelope` (`layout.created`, `layout.updated`), `LayoutDeletedEnvelope` |
 | `drawings()` | `DrawingEnvelope` (`drawing.created`, `drawing.updated`), `DrawingDeletedEnvelope`, `DrawingsClearedEnvelope` |
+| `orders()` | `OrderEnvelope` (`order.updated`, with the whole order) |
+| `fills()` | `FillEnvelope` |
+| `positions()` | `PositionsEnvelope` (all open positions of an account), `PositionClosedEnvelope` (with `reason`), `MarginWarningEnvelope` |
+| `trading_accounts()` | `BalanceEnvelope`, `TradingAccountEnvelope` (`trading_account.created`, `trading_account.updated`), `TradingAccountDeletedEnvelope` |
 
-Event types the library does not know are skipped. Account channels (`layouts()`,
-`drawings()`) recover events missed during short disconnects. When events were missed and
-could not be recovered, and after every reconnect of a market channel, which keeps no history,
-the subscription yields a `Resync`: re-read what you show over REST.
+Event types the library does not know are skipped. `layouts()` and `drawings()` recover
+events missed during short disconnects. When events were missed and could not be recovered,
+and after every reconnect of a market channel, which keeps no history, the subscription
+yields a `Resync`: re-read what you show over REST. The trading channels (`orders()`,
+`fills()`, `positions()`, `trading_accounts()`) keep no history either and yield a `Resync`
+after every subscribe, the first included: read accounts, balances, positions, open orders
+and fills over REST then.
 
 ```python
 from tesseractpro import Resync
@@ -263,6 +326,11 @@ Runnable scripts in [`examples/`](examples):
 - [`draw.py`](examples/draw.py): draw a trend line on a layout's chart
 - [`watch_drawings.py`](examples/watch_drawings.py): follow drawing changes made in the app
 - [`stream_quotes.py`](examples/stream_quotes.py): stream quotes of three markets (async)
+- [`orders.py`](examples/orders.py): place a paper limit order, move it, cancel it
+- [`position.py`](examples/position.py): open a paper position, set its stop loss and take
+  profit, close it
+- [`watch_fills.py`](examples/watch_fills.py): follow fills live, reading the latest over REST
+  on every `Resync`
 
 ```sh
 TESSERACTPRO_API_KEY=tpro_… python examples/candles.py btcusdt

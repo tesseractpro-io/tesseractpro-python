@@ -62,6 +62,8 @@ def _coerce(value: str, schema: dict[str, Any]) -> Any:
             return int(value)
         except ValueError:
             return value
+    if kind == "boolean":
+        return {"true": True, "false": False}.get(value, value)
     return value
 
 

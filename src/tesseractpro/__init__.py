@@ -16,12 +16,16 @@ from ._errors import (
     BadRequestError,
     ConflictError,
     NotFoundError,
+    OrderRejectedError,
     PermissionDeniedError,
     PlanRequiredError,
     PreconditionFailedError,
     RateLimitError,
     ServerError,
     TesseractProError,
+    TradingAccountDisabledError,
+    TradingDisabledError,
+    TradingSuspendedError,
     ValidationError,
 )
 from ._pagination import AsyncPage, SyncPage
@@ -30,7 +34,10 @@ from ._realtime import (
     AsyncSubscription,
     CandleEvent,
     DrawingEvent,
+    FillEvent,
     LayoutEvent,
+    OrderEvent,
+    PositionEvent,
     QuoteEvent,
     RealtimeDisconnectedError,
     RealtimeError,
@@ -38,9 +45,16 @@ from ._realtime import (
     SubscriptionLimitError,
     SubscriptionPermissionError,
     TradesEvent,
+    TradingAccountEvent,
 )
 from ._sync_realtime import Realtime, Subscription
 from ._version import __version__
+from .sizing import (
+    estimated_liquidation_price,
+    quantity_from_amount,
+    required_margin,
+    round_to_tick,
+)
 from .timeframe import Timeframe, TimeframeError
 
 __all__ = [
@@ -57,10 +71,14 @@ __all__ = [
     "CandleEvent",
     "ConflictError",
     "DrawingEvent",
+    "FillEvent",
     "LayoutEvent",
     "NotFoundError",
+    "OrderEvent",
+    "OrderRejectedError",
     "PermissionDeniedError",
     "PlanRequiredError",
+    "PositionEvent",
     "PreconditionFailedError",
     "QuoteEvent",
     "RateLimitError",
@@ -79,6 +97,14 @@ __all__ = [
     "Timeframe",
     "TimeframeError",
     "TradesEvent",
+    "TradingAccountDisabledError",
+    "TradingAccountEvent",
+    "TradingDisabledError",
+    "TradingSuspendedError",
     "ValidationError",
     "__version__",
+    "estimated_liquidation_price",
+    "quantity_from_amount",
+    "required_margin",
+    "round_to_tick",
 ]

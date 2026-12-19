@@ -18,14 +18,22 @@ from ._errors import (
     TesseractProError,
 )
 from ._generated.events import (
+    BalanceEnvelope,
     CandleEnvelope,
     DrawingDeletedEnvelope,
     DrawingEnvelope,
     DrawingsClearedEnvelope,
+    FillEnvelope,
     LayoutDeletedEnvelope,
     LayoutEnvelope,
+    MarginWarningEnvelope,
+    OrderEnvelope,
+    PositionClosedEnvelope,
+    PositionsEnvelope,
     QuoteEnvelope,
     TradesEnvelope,
+    TradingAccountDeletedEnvelope,
+    TradingAccountEnvelope,
 )
 from ._generated.models import RealtimeToken
 from .timeframe import Timeframe
@@ -36,7 +44,10 @@ __all__ = [
     "AsyncSubscription",
     "CandleEvent",
     "DrawingEvent",
+    "FillEvent",
     "LayoutEvent",
+    "OrderEvent",
+    "PositionEvent",
     "QuoteEvent",
     "RealtimeDisconnectedError",
     "RealtimeError",
@@ -44,6 +55,7 @@ __all__ = [
     "SubscriptionLimitError",
     "SubscriptionPermissionError",
     "TradesEvent",
+    "TradingAccountEvent",
 ]
 
 logger = logging.getLogger("tesseractpro.realtime")
@@ -55,6 +67,10 @@ CandleEvent = CandleEnvelope
 TradesEvent = TradesEnvelope
 LayoutEvent = LayoutEnvelope | LayoutDeletedEnvelope
 DrawingEvent = DrawingEnvelope | DrawingDeletedEnvelope | DrawingsClearedEnvelope
+OrderEvent = OrderEnvelope
+FillEvent = FillEnvelope
+PositionEvent = PositionsEnvelope | PositionClosedEnvelope | MarginWarningEnvelope
+TradingAccountEvent = BalanceEnvelope | TradingAccountEnvelope | TradingAccountDeletedEnvelope
 
 E = TypeVar("E")
 
@@ -97,9 +113,11 @@ class RealtimeDisconnectedError(RealtimeError):
 class Resync:
     """The subscription was re-established without the events it missed.
 
-    Account channels (`layouts()`, `drawings()`) recover missed events after
-    short disconnects; this marks a gap they could not recover. Market channels
-    keep no history, so it follows every reconnect. Re-read the state over REST.
+    `layouts()` and `drawings()` recover missed events after short
+    disconnects; this marks a gap they could not recover. Market channels keep
+    no history, so it follows every reconnect; trading channels keep none
+    either and yield it after every subscribe, the first included. Re-read the
+    state over REST.
     """
 
     channel: str
@@ -124,6 +142,19 @@ _DRAWING_TYPES: Mapping[str, type[APIModel]] = {
     "drawing.updated": DrawingEnvelope,
     "drawing.deleted": DrawingDeletedEnvelope,
     "drawings.cleared": DrawingsClearedEnvelope,
+}
+_ORDER_TYPES: Mapping[str, type[APIModel]] = {"order.updated": OrderEnvelope}
+_FILL_TYPES: Mapping[str, type[APIModel]] = {"fill": FillEnvelope}
+_POSITION_TYPES: Mapping[str, type[APIModel]] = {
+    "positions": PositionsEnvelope,
+    "position.closed": PositionClosedEnvelope,
+    "margin.warning": MarginWarningEnvelope,
+}
+_TRADING_ACCOUNT_TYPES: Mapping[str, type[APIModel]] = {
+    "balance": BalanceEnvelope,
+    "trading_account.created": TradingAccountEnvelope,
+    "trading_account.updated": TradingAccountEnvelope,
+    "trading_account.deleted": TradingAccountDeletedEnvelope,
 }
 
 
@@ -155,6 +186,7 @@ class AsyncSubscription(Generic[E]):
         types: Mapping[str, type[APIModel]],
         *,
         account: bool = False,
+        resync_on_first_subscribe: bool = False,
     ) -> None:
         self.channel = channel
         """The channel name; for account channels the namespace until subscribed."""
@@ -163,7 +195,8 @@ class AsyncSubscription(Generic[E]):
         self._types = types
         self._queue: asyncio.Queue[E | Resync | BaseException | _Closed] = asyncio.Queue()
         self._sub: Any = None
-        self._subscribed_before = False
+        # Channels without history resync after the first subscribe too.
+        self._subscribed_before = resync_on_first_subscribe
         self._done = False
 
     async def subscribe(self) -> None:
@@ -411,6 +444,58 @@ class AsyncRealtime:
         gap that could not be recovered.
         """
         return AsyncSubscription(self, "api_drawings", _DRAWING_TYPES, account=True)
+
+    def orders(self) -> AsyncSubscription[OrderEvent]:
+        """Every change of an order on any of the owner's paper trading accounts,
+        with the whole order (`api_orders:<user_id>`, `trading:read`).
+
+        The channel keeps no history: it yields a `Resync` after every subscribe,
+        the first included;
+        re-read open orders over REST.
+        """
+        return self._trading("api_orders", _ORDER_TYPES)
+
+    def fills(self) -> AsyncSubscription[FillEvent]:
+        """Every fill on any of the owner's paper trading accounts
+        (`api_fills:<user_id>`, `trading:read`).
+
+        The channel keeps no history: it yields a `Resync` after every subscribe,
+        the first included;
+        re-read fills over REST.
+        """
+        return self._trading("api_fills", _FILL_TYPES)
+
+    def positions(self) -> AsyncSubscription[PositionEvent]:
+        """All open positions of an account after each change (at most 4 a second
+        while only marks move), closes with their reason, and margin warnings
+        (`api_positions:<user_id>`, `trading:read`).
+
+        The channel keeps no history: it yields a `Resync` after every subscribe,
+        the first included;
+        re-read positions over REST.
+        """
+        return self._trading("api_positions", _POSITION_TYPES)
+
+    def trading_accounts(self) -> AsyncSubscription[TradingAccountEvent]:
+        """Balances (at most 4 a second while only open profit or loss moves) and
+        paper trading accounts created, changed or deleted
+        (`api_trading_accounts:<user_id>`, `trading:read`).
+
+        The channel keeps no history: it yields a `Resync` after every subscribe,
+        the first included;
+        re-read accounts and balances over REST.
+        """
+        return self._trading("api_trading_accounts", _TRADING_ACCOUNT_TYPES)
+
+    def _trading(
+        self, namespace: str, types: Mapping[str, type[APIModel]]
+    ) -> AsyncSubscription[Any]:
+        """A trading channel of the key's owner. These keep no history, so the
+        state to start from is read over REST: a `Resync` follows every
+        subscribe, the first included."""
+        return AsyncSubscription(
+            self, namespace, types, account=True, resync_on_first_subscribe=True
+        )
 
     def _account_channel(self, namespace: str) -> str:
         """The account channel of the key's owner, from the token's channel list."""

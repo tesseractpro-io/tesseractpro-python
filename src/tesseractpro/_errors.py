@@ -16,12 +16,16 @@ __all__ = [
     "BadRequestError",
     "ConflictError",
     "NotFoundError",
+    "OrderRejectedError",
     "PermissionDeniedError",
     "PlanRequiredError",
     "PreconditionFailedError",
     "RateLimitError",
     "ServerError",
     "TesseractProError",
+    "TradingAccountDisabledError",
+    "TradingDisabledError",
+    "TradingSuspendedError",
     "ValidationError",
 ]
 
@@ -89,6 +93,16 @@ class PermissionDeniedError(APIError):
         return self.problem.scope if self.problem is not None else None
 
 
+class TradingSuspendedError(PermissionDeniedError):
+    """403 `trading-suspended`: Tesseract Pro suspended trading for this key. Its
+    trading writes are refused; it can still read."""
+
+
+class TradingAccountDisabledError(PermissionDeniedError):
+    """403 `trading-account-disabled`: Tesseract Pro disabled trading on this paper
+    account. Orders cannot be placed, moved or closed; they can still be cancelled."""
+
+
 class NotFoundError(APIError):
     """404: no such resource visible to the key (`not-found`), or a market that
     records no trades (`trades-not-recorded`)."""
@@ -110,13 +124,24 @@ class PreconditionFailedError(APIError):
 
 class ValidationError(APIError):
     """422: well-formed but invalid (`validation-failed` with `errors`,
-    `unsupported-timeframe`, `idempotency-key-reused`)."""
+    `unsupported-timeframe`, `idempotency-key-reused`, and `order-rejected` as
+    `OrderRejectedError`)."""
 
     @property
     def errors(self) -> list[FieldError]:
         if self.problem is None or self.problem.errors is None:
             return []
         return self.problem.errors
+
+
+class OrderRejectedError(ValidationError):
+    """422 `order-rejected`: the order, or the change to it, is refused; `reason`
+    says why (`insufficient-margin`, `limit-would-fill`, `market-closed` …)."""
+
+    @property
+    def reason(self) -> str | None:
+        """The problem's `reason`; new reasons may be added within v1."""
+        return self.problem.reason if self.problem is not None else None
 
 
 class RateLimitError(APIError):
@@ -131,6 +156,11 @@ class ServerError(APIError):
     """5xx: an internal error (`internal`) or an unavailable dependency (`unavailable`)."""
 
 
+class TradingDisabledError(ServerError):
+    """503 `trading-disabled`: trading is switched off for maintenance; try again later.
+    The client retries it like any 503 before raising."""
+
+
 _BY_STATUS: dict[int, type[APIError]] = {
     400: BadRequestError,
     401: AuthenticationError,
@@ -143,6 +173,14 @@ _BY_STATUS: dict[int, type[APIError]] = {
     429: RateLimitError,
 }
 
+# Codes with an error class of their own, a subclass of the one for their status.
+_BY_CODE: dict[str, type[APIError]] = {
+    "trading-suspended": TradingSuspendedError,
+    "trading-account-disabled": TradingAccountDisabledError,
+    "order-rejected": OrderRejectedError,
+    "trading-disabled": TradingDisabledError,
+}
+
 
 def error_from_response(response: httpx.Response) -> APIError:
     problem: Problem | None = None
@@ -150,7 +188,9 @@ def error_from_response(response: httpx.Response) -> APIError:
         problem = Problem.model_validate_json(response.content)
     except _PydanticValidationError:
         problem = None
-    cls = _BY_STATUS.get(response.status_code)
+    cls = _BY_CODE.get(problem.code) if problem is not None else None
+    if cls is None:
+        cls = _BY_STATUS.get(response.status_code)
     if cls is None:
         cls = ServerError if response.status_code >= 500 else APIError
     return cls(response, problem)
