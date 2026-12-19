@@ -105,7 +105,7 @@ class DrawingTools:
         self._client = client
 
     def list(self) -> builtins.list[DrawingTool]:
-        """The built-in tools and the caller's tscript drawing tools (`listDrawingTools`)."""
+        """The built-in tools and the caller's TScript drawing tools (`listDrawingTools`)."""
         return parse_model(DrawingToolList, self._client._request("GET", "/drawing-tools")).data
 
 
@@ -211,7 +211,7 @@ class AsyncDrawingTools:
         self._client = client
 
     async def list(self) -> builtins.list[DrawingTool]:
-        """The built-in tools and the caller's tscript drawing tools (`listDrawingTools`)."""
+        """The built-in tools and the caller's TScript drawing tools (`listDrawingTools`)."""
         response = await self._client._request("GET", "/drawing-tools")
         return parse_model(DrawingToolList, response).data
 
