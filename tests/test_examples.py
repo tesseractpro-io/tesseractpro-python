@@ -66,7 +66,7 @@ def test_draw(api: MockAPI) -> None:
     assert create.body["market"] == "btcusdt"
     assert create.body["timeframe"] == "1h"
     assert len(create.body["points"]) == 2
-    assert out.startswith("drew Trend Line")
+    assert out.startswith("drew Ray")
 
 
 def test_watch_drawings(api: MockAPI, fake: FakeCentrifugo) -> None:

@@ -1,5 +1,6 @@
-"""Draw a trend line on a layout's chart, from the low of the oldest to the low of
-the newest of the last 50 candles. Open apps showing the chart draw it at once.
+"""Draw a trend line (the built-in Ray tool) on a layout's chart, from the low of
+the oldest to the low of the newest of the last 50 candles. Open apps showing
+the chart draw it at once.
 
     TESSERACTPRO_API_KEY=tpro_… python examples/draw.py [--layout <id>] [--chart <id>]
 
@@ -18,7 +19,7 @@ def main() -> None:
     parser.add_argument("--layout", help="layout id (default: the most recently changed)")
     parser.add_argument("--chart", help="chart id within the layout (default: the first)")
     parser.add_argument("--market", help="market, for a chart that follows the app's market")
-    parser.add_argument("--tool", default="Trend Line", help="name of a two-point drawing tool")
+    parser.add_argument("--tool", default="Ray", help="name of a two-point drawing tool")
     args = parser.parse_args()
 
     with TesseractPro() as client:
