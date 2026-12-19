@@ -20,4 +20,4 @@ check: lint typecheck test
 
 # make sync-spec MONOREPO=../tesseractpro
 sync-spec:
-	PYTHON=$(PYTHON) scripts/sync-spec.sh $(MONOREPO)
+	PYTHON=$(PYTHON) scripts/sync-spec.sh "$(MONOREPO)"
