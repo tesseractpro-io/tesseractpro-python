@@ -1,5 +1,5 @@
-openapi: 1.0.0-draft.5
-asyncapi: 1.0.0-draft.5
-monorepo-commit: c3757b2fd6f1b689159c00a2f974878a92340b06
+openapi: 1.0.0-draft.8
+asyncapi: 1.0.0-draft.8
+monorepo-commit: 3f7b18759fedb3b7f2f32fafb0463b5ca48b8ce8
 source: api/openapi/v1.yaml and api/asyncapi/v1.yaml of tesseractpro-io/tesseractpro
 transformation: local development server entries removed; everything else verbatim

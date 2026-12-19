@@ -12,11 +12,18 @@ from tesseractpro._base import APIModel
 
 
 class FieldError(APIModel):
+    """
+    One invalid field of a request body.
+    """
+
     field: str
     """
     JSON path of the field (`points`, `points[1].price`, `constants.width`).
     """
     message: str
+    """
+    What is wrong with the field, in words for people.
+    """
 
 
 Timeframe = TypeAliasType(
@@ -45,8 +52,18 @@ Market identifier.
 
 
 class ApiKeyInfo(APIModel):
+    """
+    An API key as Settings shows it; never the key itself.
+    """
+
     id: UUID
+    """
+    The key's id. Realtime events of changes made with this key carry it as `origin.key_id`.
+    """
     name: str
+    """
+    The name the key was given when it was created.
+    """
     prefix: Annotated[str, Field(examples=["tpro_Xk3v9Qa"])]
     """
     The first 12 characters of the key, as shown in Settings.
@@ -63,8 +80,17 @@ class ApiKeyInfo(APIModel):
         ]
         | str
     ]
+    """
+    What the key may do.
+    """
     created_at: AwareDatetime
+    """
+    When the key was created.
+    """
     expires_at: AwareDatetime | None
+    """
+    When the key stops working; `null` for a key that does not expire.
+    """
 
 
 class RateLimits(APIModel):
@@ -102,6 +128,10 @@ class RateLimits(APIModel):
 
 
 class MarketCapabilities(APIModel):
+    """
+    What the API offers for a market beyond quotes and candles.
+    """
+
     trades: bool
     """
     Records individual trades (`GET /markets/{market}/trades`, the `api_trades` channel).
@@ -109,6 +139,10 @@ class MarketCapabilities(APIModel):
 
 
 class Quote(APIModel):
+    """
+    The latest price of a market and its change over the last day.
+    """
+
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -117,7 +151,7 @@ class Quote(APIModel):
     """
     price: float | None
     """
-    Last price; `null` before the first price.
+    Last price, in the market's quote currency (`currency` of the market); `null` before the first price.
     """
     change_24h_percent: float | None
     """
@@ -132,18 +166,41 @@ class Quote(APIModel):
 
 
 class QuoteList(APIModel):
+    """
+    The quotes of the markets asked for, in the order asked.
+    """
+
     data: list[Quote]
+    """
+    One quote per market asked for.
+    """
 
 
 class Candle(APIModel):
+    """
+    One bar of a market on one timeframe. Prices are in the market's quote currency.
+    """
+
     time: int
     """
     Bar open time, epoch ms.
     """
     open: float
+    """
+    The first price of the bar.
+    """
     high: float
+    """
+    The highest price of the bar.
+    """
     low: float
+    """
+    The lowest price of the bar.
+    """
     close: float
+    """
+    The last price of the bar; the latest price while the bar is forming.
+    """
     volume: float
     """
     Traded volume; 0 for markets that report none.
@@ -155,6 +212,10 @@ class Candle(APIModel):
 
 
 class CandlePage(APIModel):
+    """
+    A page of candles of one market and timeframe. Pages walk back in time.
+    """
+
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -181,6 +242,10 @@ class CandlePage(APIModel):
 
 
 class Trade(APIModel):
+    """
+    One executed trade of a market that records trades.
+    """
+
     id: Annotated[str, Field(pattern="^[0-9]+$")]
     """
     Trade key, unique and increasing per market. A string because it exceeds 2^53.
@@ -190,7 +255,13 @@ class Trade(APIModel):
     Execution time, epoch ms.
     """
     price: float
+    """
+    The price the trade executed at, in the market's quote currency (`currency` of the market; USDT for btcusdt).
+    """
     size: float
+    """
+    The quantity traded, in units of the base asset (bitcoin for btcusdt).
+    """
     side: Literal["buy", "sell"] | str
     """
     The aggressor's side.
@@ -198,6 +269,10 @@ class Trade(APIModel):
 
 
 class TradePage(APIModel):
+    """
+    A page of trades of one market, oldest first.
+    """
+
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -215,20 +290,49 @@ class TradePage(APIModel):
 
 
 class LayoutSummary(APIModel):
+    """
+    A layout without its charts, as lists show it.
+    """
+
     id: UUID
+    """
+    The layout's id.
+    """
     name: str
+    """
+    The layout's name as the app shows it.
+    """
     space_id: UUID
+    """
+    The space the layout belongs to.
+    """
     is_space_default: bool
     """
     The default layout of its space, which space owners and admins edit.
     """
     chart_count: Annotated[int, Field(ge=1)]
+    """
+    How many charts the layout has.
+    """
     created_at: AwareDatetime
+    """
+    When the layout was created.
+    """
     updated_at: AwareDatetime
+    """
+    When the layout last changed.
+    """
 
 
 class LayoutPage(APIModel):
+    """
+    A page of layouts, last changed first.
+    """
+
     data: list[LayoutSummary]
+    """
+    The layouts of this page.
+    """
     next_cursor: str | None
     """
     Pass as `cursor` for the next page; `null` on the last page.
@@ -236,8 +340,18 @@ class LayoutPage(APIModel):
 
 
 class Chart(APIModel):
+    """
+    A chart of a layout.
+    """
+
     id: Annotated[str, Field(max_length=64, min_length=1, pattern="^[A-Za-z0-9_-]+$")]
+    """
+    A chart's id, unique within its layout.
+    """
     layout_id: UUID
+    """
+    The layout the chart belongs to.
+    """
     market: MarketId | None
     """
     The chart's own market; `null` when the chart follows the market
@@ -249,9 +363,16 @@ class Chart(APIModel):
     `null` when the chart's timeframe cannot be written in the public form (below one second).
     """
     placement: Literal["tiled", "floating"] | str
+    """
+    Whether the chart sits in the layout's grid or floats over it.
+    """
 
 
 class ChartUpdate(APIModel):
+    """
+    The changes to a chart; at least one field.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -260,7 +381,7 @@ class ChartUpdate(APIModel):
         Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$"),
     ] = None
     """
-    Market identifier.
+    The market the chart shows from now on.
     """
     timeframe: Annotated[
         str | None,
@@ -269,23 +390,39 @@ class ChartUpdate(APIModel):
         ),
     ] = None
     """
-    Integer multiple and unit; see Conventions.
+    The timeframe the chart shows from now on.
     """
 
 
 class DrawingToolConstant(APIModel):
+    """
+    A setting of a drawing tool.
+    """
+
     name: str
+    """
+    The key of the setting in a drawing's `constants`.
+    """
     type: Literal["int", "float", "bool", "color", "string", "select"] | str
     """
     Value type. New types may be added within v1.
     """
     label: str
+    """
+    The setting's name as the app shows it.
+    """
     default: int | float | bool | str
     """
     Value a drawing gets when it leaves the constant out.
     """
     min: float | None = None
+    """
+    The lowest value of an `int` or `float`; `null` or absent for no bound.
+    """
     max: float | None = None
+    """
+    The highest value of an `int` or `float`; `null` or absent for no bound.
+    """
     options: list[str] | None = None
     """
     Allowed values of a `select`.
@@ -293,6 +430,10 @@ class DrawingToolConstant(APIModel):
 
 
 class Point(APIModel):
+    """
+    A point of a drawing on the chart.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -301,11 +442,24 @@ class Point(APIModel):
     Epoch ms; fractions place a point between bars.
     """
     price: float
+    """
+    The price the point sits at, in the market's quote currency.
+    """
 
 
 class Drawing(APIModel):
+    """
+    A drawing on a layout's charts of one market.
+    """
+
     id: UUID
+    """
+    The drawing's id.
+    """
     layout_id: UUID
+    """
+    The layout the drawing is on.
+    """
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -317,21 +471,40 @@ class Drawing(APIModel):
     `null` when the drawing was made on a timeframe the public form cannot write (below one second).
     """
     tool_id: str
+    """
+    The tool the drawing was made with (`id` of a drawing tool).
+    """
     points: Annotated[list[Point], Field(max_length=32, min_length=1)]
+    """
+    The drawing's points, as many as its tool's `point_count`.
+    """
     constants: dict[str, Any]
     """
     Every constant of the tool, set or default.
     """
     hidden: bool
+    """
+    Hidden in the app; it keeps its place and can be shown again.
+    """
     global_: Annotated[bool, Field(alias="global")]
     """
     Shown on every timeframe of the market.
     """
     created_at: AwareDatetime
+    """
+    When the drawing was made.
+    """
     updated_at: AwareDatetime
+    """
+    When the drawing last changed.
+    """
 
 
 class DrawingCreate(APIModel):
+    """
+    A new drawing.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -339,7 +512,7 @@ class DrawingCreate(APIModel):
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
     """
-    Market identifier.
+    The market to draw on.
     """
     timeframe: Annotated[
         str,
@@ -348,27 +521,65 @@ class DrawingCreate(APIModel):
         ),
     ]
     """
-    Integer multiple and unit; see Conventions.
+    The timeframe to draw on.
     """
     tool_id: Annotated[str, Field(max_length=128, min_length=1)]
+    """
+    The tool to draw with (`id` of a drawing tool).
+    """
     points: Annotated[list[Point], Field(max_length=32, min_length=1)]
+    """
+    Exactly the tool's `point_count` points.
+    """
     constants: dict[str, Any] | None = None
+    """
+    Settings of the tool, by name; the ones left out take the tool's defaults.
+    """
     hidden: bool = False
+    """
+    Hide the drawing in the app.
+    """
     global_: Annotated[bool, Field(alias="global")] = False
+    """
+    Show the drawing on every timeframe of the market.
+    """
 
 
 class DrawingUpdate(APIModel):
+    """
+    The changes to a drawing; at least one field.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
     points: Annotated[list[Point] | None, Field(max_length=32, min_length=1)] = None
+    """
+    Replaces all points; exactly the tool's `point_count`.
+    """
     constants: dict[str, Any] | None = None
+    """
+    Sets the settings given and keeps the others.
+    """
     hidden: bool | None = None
+    """
+    Hide or show the drawing in the app.
+    """
     global_: Annotated[bool | None, Field(alias="global")] = None
+    """
+    Show the drawing on every timeframe of the market, or only on its own.
+    """
 
 
 class DrawingPage(APIModel):
+    """
+    A page of drawings, oldest first.
+    """
+
     data: list[Drawing]
+    """
+    The drawings of this page.
+    """
     next_cursor: str | None
     """
     Pass as `cursor` for the next page; `null` on the last page.
@@ -376,6 +587,10 @@ class DrawingPage(APIModel):
 
 
 class RealtimeToken(APIModel):
+    """
+    A connection token of the realtime WebSocket.
+    """
+
     token: str
     """
     Connection token for the WebSocket.
@@ -387,6 +602,9 @@ class RealtimeToken(APIModel):
     websocket_url: Annotated[
         AnyUrl, Field(examples=["wss://api.tesseractpro.io/v1/realtime/websocket"])
     ]
+    """
+    Where to connect with the token.
+    """
     channels: Annotated[
         list[str],
         Field(
@@ -407,8 +625,18 @@ class RealtimeToken(APIModel):
 
 
 class TradingAccount(APIModel):
+    """
+    A paper trading account of the key's owner.
+    """
+
     id: UUID
+    """
+    The account's id.
+    """
     name: str
+    """
+    The account's name as the app shows it.
+    """
     broker: Literal["paper"]
     """
     Where orders go. `paper`, play money at live prices, is the only one. An open set.
@@ -443,14 +671,27 @@ class TradingAccount(APIModel):
 
     """
     created_at: AwareDatetime
+    """
+    When the account was created.
+    """
 
 
 class TradingAccountCreate(APIModel):
+    """
+    A new paper trading account.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
     name: Annotated[str, Field(max_length=100, min_length=1)]
+    """
+    The account's name.
+    """
     market_type: Literal["spot", "futures"] | str
+    """
+    `spot` trades at 1x; `futures` with leverage, long or short.
+    """
     initial_balance: Annotated[float, Field(gt=0.0, le=1000000000.0)] = 100000
     """
     Starting balance in USDT.
@@ -458,12 +699,29 @@ class TradingAccountCreate(APIModel):
 
 
 class TradingAccountList(APIModel):
+    """
+    The key owner's paper trading accounts.
+    """
+
     data: list[TradingAccount]
+    """
+    The accounts.
+    """
 
 
 class TradingBalance(APIModel):
+    """
+    The balance of a paper trading account.
+    """
+
     account_id: UUID
+    """
+    The account the balance belongs to.
+    """
     currency: Annotated[str, Field(examples=["USDT"])]
+    """
+    Currency of the balance.
+    """
     available: float
     """
     Money free for new orders. Below zero when open losses exceed it.
@@ -479,7 +737,14 @@ class TradingBalance(APIModel):
 
 
 class PositionExit(APIModel):
+    """
+    A position's stop loss or take profit.
+    """
+
     price: float
+    """
+    The price the position closes at.
+    """
     order_id: UUID
     """
     The order that closes the position at this price (listed with the open orders).
@@ -487,7 +752,14 @@ class PositionExit(APIModel):
 
 
 class Position(APIModel):
+    """
+    An open position of a paper trading account in one market.
+    """
+
     account_id: UUID
+    """
+    The account that holds the position.
+    """
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -495,6 +767,9 @@ class Position(APIModel):
     Market identifier.
     """
     side: Literal["long", "short"] | str
+    """
+    `long` gains when the price rises, `short` when it falls.
+    """
     quantity: float
     """
     Size in the market's base currency.
@@ -508,6 +783,9 @@ class Position(APIModel):
     The live price the profit or loss is calculated with.
     """
     leverage: float
+    """
+    The leverage of the position.
+    """
     margin_used: float
     """
     The position's own (isolated) margin, its initial margin. Its
@@ -529,16 +807,39 @@ class Position(APIModel):
     Profit or loss already realized by reducing the position.
     """
     stop_loss: PositionExit | None
+    """
+    The stop loss; `null` without one.
+    """
     take_profit: PositionExit | None
+    """
+    The take profit; `null` without one.
+    """
     opened_at: AwareDatetime
+    """
+    When the position was opened.
+    """
     updated_at: AwareDatetime
+    """
+    When the position last changed.
+    """
 
 
 class PositionList(APIModel):
+    """
+    The open positions of a paper trading account.
+    """
+
     data: list[Position]
+    """
+    The positions.
+    """
 
 
 class PositionUpdate(APIModel):
+    """
+    The changes to a position's stop loss and take profit; at least one field.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -553,8 +854,18 @@ class PositionUpdate(APIModel):
 
 
 class Order(APIModel):
+    """
+    An order of a paper trading account.
+    """
+
     id: UUID
+    """
+    The order's id.
+    """
     account_id: UUID
+    """
+    The account the order belongs to.
+    """
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -562,6 +873,9 @@ class Order(APIModel):
     Market identifier.
     """
     side: Literal["buy", "sell"] | str
+    """
+    `buy` or `sell`.
+    """
     type: Literal["market", "limit", "stop", "stop_limit", "trailing_stop"] | str
     """
     The order's type. An `oco` placement becomes a `limit` and a `stop` order with the same `group_id`.
@@ -581,6 +895,9 @@ class Order(APIModel):
 
     """
     quantity: float
+    """
+    Size in the market's base currency.
+    """
     price: float | None
     """
     Limit price.
@@ -606,8 +923,17 @@ class Order(APIModel):
 
     """
     post_only: bool
+    """
+    The order only rests on the book; it is refused when it would fill at once.
+    """
     reduce_only: bool
+    """
+    The order may only reduce or close a position, never open or grow one.
+    """
     leverage: float
+    """
+    The leverage the order uses.
+    """
     group_id: str | None
     """
     Orders with the same group are cancelled together: the two
@@ -615,7 +941,13 @@ class Order(APIModel):
 
     """
     created_at: AwareDatetime
+    """
+    When the order was placed.
+    """
     updated_at: AwareDatetime
+    """
+    When the order last changed.
+    """
 
 
 class OrderCreate(APIModel):
@@ -633,7 +965,13 @@ class OrderCreate(APIModel):
     Market identifier.
     """
     side: Literal["buy", "sell"] | str
+    """
+    `buy` or `sell`.
+    """
     type: Literal["market", "limit", "stop", "stop_limit", "oco", "trailing_stop"] | str
+    """
+    The order type; an `oco` places a `limit` and a `stop` order that cancel each other.
+    """
     quantity: Annotated[float, Field(gt=0.0)]
     """
     In the market's base currency; a whole multiple of `lot_size`, at least `min_quantity`.
@@ -663,6 +1001,9 @@ class OrderCreate(APIModel):
     With `limit` orders only, and not with `ioc` or `fok`.
     """
     reduce_only: bool = False
+    """
+    Only reduce or close a position, never open or grow one.
+    """
     leverage: Literal[1, 2, 3, 5, 10, 20, 50, 75, 100] | int | None = None
     """
     Up to the account's `max_leverage`. Default 1.
@@ -670,15 +1011,32 @@ class OrderCreate(APIModel):
 
 
 class OrderUpdate(APIModel):
+    """
+    The changes to a working order; at least one field, each only for the types that have it.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
     price: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    New limit price.
+    """
     stop_price: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    New trigger price.
+    """
     activation_price: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    New activation price of a trailing stop.
+    """
 
 
 class OrderPlacement(APIModel):
+    """
+    The orders a placement created.
+    """
+
     orders: Annotated[list[Order], Field(max_length=2, min_length=1)]
     """
     The new order; for an `oco` its limit order, then its stop order.
@@ -686,7 +1044,14 @@ class OrderPlacement(APIModel):
 
 
 class OrderPage(APIModel):
+    """
+    A page of orders.
+    """
+
     data: list[Order]
+    """
+    The orders of this page.
+    """
     next_cursor: str | None
     """
     Pass as `cursor` for the next page; `null` on the last page.
@@ -694,6 +1059,10 @@ class OrderPage(APIModel):
 
 
 class CancelledOrders(APIModel):
+    """
+    The orders a cancel cancelled.
+    """
+
     orders: Annotated[list[Order], Field(min_length=1)]
     """
     The cancelled order first, then the other orders of its group that were cancelled with it.
@@ -701,9 +1070,22 @@ class CancelledOrders(APIModel):
 
 
 class Fill(APIModel):
+    """
+    One fill of an order.
+    """
+
     id: UUID
+    """
+    The fill's id.
+    """
     order_id: UUID
+    """
+    The order that filled.
+    """
     account_id: UUID
+    """
+    The account of the order.
+    """
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -711,7 +1093,13 @@ class Fill(APIModel):
     Market identifier.
     """
     side: Literal["buy", "sell"] | str
+    """
+    `buy` or `sell`.
+    """
     price: float
+    """
+    The price the order filled at, in the account's currency.
+    """
     quantity: float
     """
     The order's whole quantity; orders fill in one fill.
@@ -725,11 +1113,24 @@ class Fill(APIModel):
     Profit or loss this fill realized by reducing or closing a position; 0 for a fill that only opened or grew one.
     """
     leverage: float
+    """
+    The leverage of the order.
+    """
     created_at: AwareDatetime
+    """
+    When the order filled.
+    """
 
 
 class FillPage(APIModel):
+    """
+    A page of fills.
+    """
+
     data: list[Fill]
+    """
+    The fills of this page.
+    """
     next_cursor: str | None
     """
     Pass as `cursor` for the next page; `null` on the last page.
@@ -750,6 +1151,9 @@ class Problem(APIModel):
     Short summary, the same for every occurrence of the code.
     """
     status: Annotated[int, Field(ge=400, le=599)]
+    """
+    The HTTP status of the response.
+    """
     detail: str | None = None
     """
     Explanation of this occurrence.
@@ -791,6 +1195,9 @@ class Problem(APIModel):
     Stable error code. New codes may be added within v1.
     """
     request_id: str
+    """
+    The request's id, also sent as the `Request-Id` header. Quote it to support.
+    """
     scope: (
         Literal[
             "market:read",
@@ -842,13 +1249,33 @@ class Problem(APIModel):
 
 
 class Me(APIModel):
+    """
+    The key in use, its owner and the rate limits that apply to it.
+    """
+
     user_id: UUID
+    """
+    The id of the user who created the key; the key acts as this user. Account channels carry it.
+    """
     plan: Literal["pro"]
+    """
+    The owner's plan. Only the paid Pro plan has API access.
+    """
     key: ApiKeyInfo
+    """
+    The key that sent the request.
+    """
     rate_limits: RateLimits
+    """
+    The budgets in force for the key.
+    """
 
 
 class Market(APIModel):
+    """
+    A market whose prices the charts show.
+    """
+
     id: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -856,10 +1283,16 @@ class Market(APIModel):
     Market identifier.
     """
     name: Annotated[str | None, Field(examples=["Bitcoin"])]
+    """
+    The market's name as the app shows it.
+    """
     symbol: Annotated[str | None, Field(examples=["btcusdt"])]
+    """
+    The symbol the market trades under at its source.
+    """
     currency: Annotated[str | None, Field(examples=["usdt"])]
     """
-    Quote currency.
+    Quote currency, the currency prices are in (`usdt` for btcusdt).
     """
     asset_type: Annotated[
         str,
@@ -870,7 +1303,7 @@ class Market(APIModel):
     """
     precision: int
     """
-    Price decimals.
+    The number of decimals the app shows the market's prices with.
     """
     continuous: bool
     """
@@ -881,13 +1314,32 @@ class Market(APIModel):
     In a trading session right now.
     """
     icon_url: AnyUrl | None = None
+    """
+    The market's icon; `null` when it has none.
+    """
     lot_size: float | None = None
+    """
+    The step a traded quantity moves in, in units of the base asset (bitcoin for btcusdt); `null` when unknown.
+    """
     min_quantity: float | None = None
+    """
+    The smallest tradable quantity, in units of the base asset; `null` when unknown.
+    """
     capabilities: MarketCapabilities
+    """
+    What the API offers for this market.
+    """
 
 
 class MarketPage(APIModel):
+    """
+    A page of markets, ordered by identifier.
+    """
+
     data: list[Market]
+    """
+    The markets of this page.
+    """
     next_cursor: str | None
     """
     Pass as `cursor` for the next page; `null` on the last page.
@@ -895,6 +1347,10 @@ class MarketPage(APIModel):
 
 
 class Layout(LayoutSummary):
+    """
+    A layout with its charts.
+    """
+
     charts: list[Chart]
     """
     The layout's charts, tiled ones in reading order, then floating ones.
@@ -902,20 +1358,33 @@ class Layout(LayoutSummary):
 
 
 class DrawingTool(APIModel):
+    """
+    A tool drawings are made with.
+    """
+
     id: str
     """
     The tool id drawings name in `tool_id`.
     """
     name: Annotated[str, Field(examples=["Fibonacci Retracement"])]
+    """
+    The tool's name as the app's tool menu shows it.
+    """
     category: str
+    """
+    The group of the tool menu the tool is in.
+    """
     point_count: Annotated[int, Field(ge=1, le=32)]
     """
     Points every drawing of this tool has.
     """
     point_names: list[str] | None = None
+    """
+    Names of the points, in order; absent when the tool does not name them.
+    """
     built_in: bool
     """
-    Ships with Tesseract Pro; otherwise a tscript drawing tool of the caller's.
+    Ships with Tesseract Pro; otherwise a TScript drawing tool of the caller's.
     """
     constants: list[DrawingToolConstant]
     """
@@ -924,4 +1393,11 @@ class DrawingTool(APIModel):
 
 
 class DrawingToolList(APIModel):
+    """
+    The drawing tools the key's owner may draw with.
+    """
+
     data: list[DrawingTool]
+    """
+    The built-in tools, then the owner's TScript drawing tools.
+    """

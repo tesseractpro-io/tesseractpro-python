@@ -386,7 +386,8 @@ class Fills:
         cursor: str | None = None,
     ) -> SyncPage[Fill]:
         """Fills, newest first (`listFills`). With `realized=True` only the fills
-        that realized a profit or loss: the closing trades of the trade journal."""
+        that reduced or closed a position, whatever they realized: the closing
+        trades of the trade journal, a close at the entry price included."""
         response = self._client._request(
             "GET",
             f"{_account_path(account_id)}/fills",
@@ -646,7 +647,8 @@ class AsyncFills:
         cursor: str | None = None,
     ) -> AsyncPage[Fill]:
         """Fills, newest first (`listFills`). With `realized=True` only the fills
-        that realized a profit or loss: the closing trades of the trade journal."""
+        that reduced or closed a position, whatever they realized: the closing
+        trades of the trade journal, a close at the entry price included."""
         response = await self._client._request(
             "GET",
             f"{_account_path(account_id)}/fills",

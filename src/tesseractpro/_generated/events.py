@@ -25,6 +25,10 @@ from .models import (
 
 
 class Origin(APIModel):
+    """
+    Where a change to a layout or drawing was made.
+    """
+
     source: Literal["app", "api", "console", "system"] | str
     """
     Where the change was made: the app, a request with an API key, or
@@ -35,17 +39,35 @@ class Origin(APIModel):
     """
     key_id: UUID | None
     """
-    The API key that made the change; `null` when no API key made it.
+    The API key that made the change, with a request of its own or in
+    the live console of the API documentation, which always acts as
+    one of the user's keys; `null` for changes made in the app or by
+    Tesseract Pro.
+
     """
 
 
 class AccountEventBase(APIModel):
+    """
+    The fields every layout and drawing event has.
+    """
+
     origin: Origin
     occurred_at: AwareDatetime
+    """
+    When the change was made.
+    """
 
 
 class QuoteEnvelope(APIModel):
+    """
+    The `quote` event of `api_quotes`, the latest price of a market.
+    """
+
     type: Literal["quote"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
@@ -54,6 +76,10 @@ class QuoteEnvelope(APIModel):
 
 
 class CandleData(APIModel):
+    """
+    The candle and where it belongs.
+    """
+
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -73,15 +99,29 @@ class CandleData(APIModel):
 
 
 class CandleEnvelope(APIModel):
+    """
+    The `candle` event of `api_candles`, the forming candle of a market and timeframe or its final values.
+    """
+
     type: Literal["candle"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[CandleData, Field(title="CandleData")]
+    """
+    The candle and where it belongs.
+    """
 
 
 class TradesData(APIModel):
+    """
+    The trades and their market.
+    """
+
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -89,46 +129,100 @@ class TradesData(APIModel):
     Market identifier.
     """
     trades: Annotated[list[Trade], Field(min_length=1)]
+    """
+    The trades, in trade key order.
+    """
 
 
 class TradesEnvelope(APIModel):
+    """
+    The `trades` event of `api_trades`, a batch of executed trades of a market.
+    """
+
     type: Literal["trades"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[TradesData, Field(title="TradesData")]
+    """
+    The trades and their market.
+    """
 
 
 class LayoutDeletedData(AccountEventBase):
+    """
+    The deleted layout and where the change was made.
+    """
+
     layout_id: UUID
+    """
+    The id of the deleted layout.
+    """
 
 
 class LayoutDeletedEnvelope(APIModel):
+    """
+    The `layout.deleted` event of `api_layouts`.
+    """
+
     type: Literal["layout.deleted"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[LayoutDeletedData, Field(title="LayoutDeletedData")]
+    """
+    The deleted layout and where the change was made.
+    """
 
 
 class DrawingData(AccountEventBase):
+    """
+    The drawing and where the change was made.
+    """
+
     drawing: Drawing
 
 
 class DrawingEnvelope(APIModel):
+    """
+    The `drawing.created` and `drawing.updated` events of `api_drawings`, a drawing as it is now.
+    """
+
     type: Literal["drawing.created", "drawing.updated"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[DrawingData, Field(title="DrawingData")]
+    """
+    The drawing and where the change was made.
+    """
 
 
 class DrawingDeletedData(AccountEventBase):
+    """
+    The deleted drawing, where it was, and where the change was made.
+    """
+
     drawing_id: UUID
+    """
+    The id of the deleted drawing.
+    """
     layout_id: UUID
+    """
+    The layout it was on.
+    """
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -136,19 +230,39 @@ class DrawingDeletedData(AccountEventBase):
     Market identifier.
     """
     timeframe: Timeframe | None
+    """
+    The timeframe it was on; `null` below one second.
+    """
 
 
 class DrawingDeletedEnvelope(APIModel):
+    """
+    The `drawing.deleted` event of `api_drawings`.
+    """
+
     type: Literal["drawing.deleted"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[DrawingDeletedData, Field(title="DrawingDeletedData")]
+    """
+    The deleted drawing, where it was, and where the change was made.
+    """
 
 
 class DrawingsClearedData(AccountEventBase):
+    """
+    The chart that was cleared and where the change was made.
+    """
+
     layout_id: UUID
+    """
+    The layout of the chart.
+    """
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -156,50 +270,108 @@ class DrawingsClearedData(AccountEventBase):
     Market identifier.
     """
     timeframe: Timeframe | None
+    """
+    The chart's timeframe; `null` below one second.
+    """
     deleted_count: Annotated[int, Field(ge=0)]
+    """
+    How many drawings were deleted.
+    """
 
 
 class DrawingsClearedEnvelope(APIModel):
+    """
+    The `drawings.cleared` event of `api_drawings`, all drawings of a chart deleted at once.
+    """
+
     type: Literal["drawings.cleared"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[DrawingsClearedData, Field(title="DrawingsClearedData")]
+    """
+    The chart that was cleared and where the change was made.
+    """
 
 
 class TradingEventBase(APIModel):
+    """
+    The field every order, fill and position event has.
+    """
+
     occurred_at: AwareDatetime
+    """
+    When the change happened.
+    """
 
 
 class OrderData(TradingEventBase):
+    """
+    The order as it is now.
+    """
+
     order: Order
 
 
 class OrderEnvelope(APIModel):
+    """
+    The `order.updated` event of `api_orders`.
+    """
+
     type: Literal["order.updated"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[OrderData, Field(title="OrderData")]
+    """
+    The order as it is now.
+    """
 
 
 class FillData(TradingEventBase):
+    """
+    The new fill.
+    """
+
     fill: Fill
 
 
 class FillEnvelope(APIModel):
+    """
+    The `fill` event of `api_fills`.
+    """
+
     type: Literal["fill"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[FillData, Field(title="FillData")]
+    """
+    The new fill.
+    """
 
 
 class PositionsData(TradingEventBase):
+    """
+    Every open position of one account.
+    """
+
     account_id: UUID
+    """
+    The paper trading account.
+    """
     positions: list[Position]
     """
     Every open position of the account; empty when none is left.
@@ -207,16 +379,33 @@ class PositionsData(TradingEventBase):
 
 
 class PositionsEnvelope(APIModel):
+    """
+    The `positions` event of `api_positions`.
+    """
+
     type: Literal["positions"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[PositionsData, Field(title="PositionsData")]
+    """
+    Every open position of one account.
+    """
 
 
 class PositionClosedData(TradingEventBase):
+    """
+    The closed position and why it closed.
+    """
+
     account_id: UUID
+    """
+    The paper trading account.
+    """
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -224,11 +413,29 @@ class PositionClosedData(TradingEventBase):
     Market identifier.
     """
     side: Literal["long", "short"] | str
+    """
+    The position's side.
+    """
     quantity: float
+    """
+    The closed quantity, in the market's base asset.
+    """
     entry_price: float
+    """
+    The average entry price, in the market's quote currency.
+    """
     exit_price: float
+    """
+    The price of the closing fill.
+    """
     realized_pnl: float
+    """
+    The profit or loss the close realized.
+    """
     leverage: float
+    """
+    The position's leverage.
+    """
     reason: Literal["manual", "stop_loss", "take_profit", "liquidation"] | str
     """
     `manual`: closed by an order of the owner (the app, the API, a
@@ -243,16 +450,33 @@ class PositionClosedData(TradingEventBase):
 
 
 class PositionClosedEnvelope(APIModel):
+    """
+    The `position.closed` event of `api_positions`.
+    """
+
     type: Literal["position.closed"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[PositionClosedData, Field(title="PositionClosedData")]
+    """
+    The closed position and why it closed.
+    """
 
 
 class MarginWarningData(TradingEventBase):
+    """
+    The position close to liquidation.
+    """
+
     account_id: UUID
+    """
+    The paper trading account.
+    """
     market: Annotated[
         str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
     ]
@@ -260,6 +484,9 @@ class MarginWarningData(TradingEventBase):
     Market identifier.
     """
     side: Literal["long", "short"] | str
+    """
+    The position's side.
+    """
     margin_ratio: float
     """
     Effective margin over initial margin. The warning comes at
@@ -268,64 +495,136 @@ class MarginWarningData(TradingEventBase):
 
     """
     liquidation_price: float
+    """
+    The price at which the position is liquidated.
+    """
 
 
 class MarginWarningEnvelope(APIModel):
+    """
+    The `margin.warning` event of `api_positions`.
+    """
+
     type: Literal["margin.warning"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[MarginWarningData, Field(title="MarginWarningData")]
+    """
+    The position close to liquidation.
+    """
 
 
 class BalanceData(TradingEventBase):
+    """
+    The account's balance as it is now.
+    """
+
     balance: TradingBalance
 
 
 class BalanceEnvelope(APIModel):
+    """
+    The `balance` event of `api_trading_accounts`.
+    """
+
     type: Literal["balance"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[BalanceData, Field(title="BalanceData")]
+    """
+    The account's balance as it is now.
+    """
 
 
 class TradingAccountData(AccountEventBase):
+    """
+    The account as it is now, and where the change was made.
+    """
+
     account: TradingAccount
 
 
 class TradingAccountEnvelope(APIModel):
+    """
+    The `trading_account.created` and `trading_account.updated` events of `api_trading_accounts`.
+    """
+
     type: Literal["trading_account.created", "trading_account.updated"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[TradingAccountData, Field(title="TradingAccountData")]
+    """
+    The account as it is now, and where the change was made.
+    """
 
 
 class TradingAccountDeletedData(AccountEventBase):
+    """
+    The deleted account, and where the change was made.
+    """
+
     account_id: UUID
+    """
+    The paper trading account.
+    """
 
 
 class TradingAccountDeletedEnvelope(APIModel):
+    """
+    The `trading_account.deleted` event of `api_trading_accounts`.
+    """
+
     type: Literal["trading_account.deleted"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[TradingAccountDeletedData, Field(title="TradingAccountDeletedData")]
+    """
+    The deleted account, and where the change was made.
+    """
 
 
 class LayoutData(AccountEventBase):
+    """
+    The layout and where the change was made.
+    """
+
     layout: Layout
 
 
 class LayoutEnvelope(APIModel):
+    """
+    The `layout.created` and `layout.updated` events of `api_layouts`, a layout as it is now.
+    """
+
     type: Literal["layout.created", "layout.updated"]
+    """
+    The event type.
+    """
     v: Literal[1]
     """
     Payload version.
     """
     data: Annotated[LayoutData, Field(title="LayoutData")]
+    """
+    The layout and where the change was made.
+    """
