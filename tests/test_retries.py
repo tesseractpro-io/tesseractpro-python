@@ -138,6 +138,42 @@ def test_caller_idempotency_key_is_sent(client: TesseractPro, api: MockAPI) -> N
     assert api.calls[0].request.headers["Idempotency-Key"] == "order-4711"
 
 
+ACCOUNT = "8a3e5c1f-2b4d-4e6f-9a1b-3c5d7e9f0a2b"
+
+
+@pytest.mark.parametrize("idempotency_key", [None, "breakout-2026-12-19-1"])
+def test_trading_writes_retry_with_one_idempotency_key(
+    client: TesseractPro, api: MockAPI, idempotency_key: str | None
+) -> None:
+    # A placement that timed out may still have been placed: the retry carries
+    # the same key, so the server answers with the first order instead of a second.
+    api.queue_raw("placeOrder", _connect_error)
+    api.problem("placeOrder", 503, "unavailable")
+    api.problem("closePosition", 503, "trading-disabled")
+    client.trading.orders.place(
+        ACCOUNT,
+        market="btcusdt",
+        side="buy",
+        type="market",
+        quantity=0.01,
+        idempotency_key=idempotency_key,
+    )
+    client.trading.positions.close(ACCOUNT, "btcusdt", idempotency_key=idempotency_key)
+    client.trading.accounts.reset(ACCOUNT, idempotency_key=idempotency_key)
+    client.trading.accounts.create(name="Test", market_type="spot", idempotency_key=idempotency_key)
+    for operation, attempts in [
+        ("placeOrder", 3),
+        ("closePosition", 2),
+        ("resetTradingAccount", 1),
+        ("createTradingAccount", 1),
+    ]:
+        keys = {c.request.headers["Idempotency-Key"] for c in api.calls_of(operation)}
+        assert len(api.calls_of(operation)) == attempts
+        assert len(keys) == 1
+        if idempotency_key is not None:
+            assert keys == {idempotency_key}
+
+
 def test_patch_is_not_retried_after_503_or_network_error(
     client: TesseractPro, api: MockAPI
 ) -> None:

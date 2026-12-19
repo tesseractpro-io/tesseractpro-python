@@ -84,6 +84,68 @@ def test_watch_drawings(api: MockAPI, fake: FakeCentrifugo) -> None:
     assert out.splitlines()[1].startswith("drawing.deleted")
 
 
+def test_orders(api: MockAPI) -> None:
+    with api.serve() as base_url:
+        out = finish(start("orders.py", base_url, "btcusdt", "--amount", "1000"))
+    assert not api.failures
+    place = api.calls_of("placeOrder")[0]
+    # As many lots of 0.00001 as $1000 buys at the contract's quote of 101873.5,
+    # 2% below it on the tick of 0.01.
+    assert place.body == {
+        "market": "btcusdt",
+        "side": "buy",
+        "type": "limit",
+        "quantity": 0.00981,
+        "price": 99836.03,
+    }
+    assert api.calls_of("modifyOrder")[0].body == {"price": 98817.3}
+    assert [c.operation_id for c in api.calls][-3:] == ["placeOrder", "modifyOrder", "cancelOrder"]
+    assert out.splitlines()[-1].startswith("cancelled ")
+
+
+def test_orders_reports_the_rejection(api: MockAPI) -> None:
+    api.problem("placeOrder", 422, "order-rejected", reason="insufficient-margin")
+    with api.serve() as base_url:
+        process = start("orders.py", base_url)
+        _, err = process.communicate(timeout=30)
+    assert process.returncode == 1
+    assert "rejected: insufficient-margin" in err
+
+
+def test_position(api: MockAPI) -> None:
+    api.problem("getPosition", 404, "not-found")
+    with api.serve() as base_url:
+        out = finish(start("position.py", base_url, "--leverage", "10"))
+    assert not api.failures
+    place = api.calls_of("placeOrder")[0].body
+    assert (place["type"], place["side"], place["leverage"]) == ("market", "buy", 10)
+    # The position shows up on the second read; then it is protected and closed.
+    assert len(api.calls_of("getPosition")) == 2
+    assert api.calls_of("updatePosition")[0].body == {
+        "stop_loss_price": 99225.0,
+        "take_profit_price": 105300.0,
+    }
+    assert len(api.calls_of("closePosition")) == 1
+    assert out.splitlines()[-1] == "closed at 102118.5, realized 86.85"
+
+
+def test_watch_fills(api: MockAPI, fake: FakeCentrifugo) -> None:
+    channel = f"api_fills:{USER}"
+    queue_token(api, fake)
+    with api.serve() as base_url:
+        process = start("watch_fills.py", base_url, "--count", "1")
+        fake.wait_for(lambda f: f.subscribed(channel) == 1, timeout=20)
+        fake.publish(channel, spec.fixtures("FillEnvelope")[0])
+        out = finish(process)
+    assert not api.failures
+    # The channel keeps no history: the example first reads the latest fills of
+    # both accounts over REST, then prints the live one.
+    assert len(api.calls_of("listFills")) == 2
+    lines = out.splitlines()
+    assert lines[0].endswith("(re-read)")
+    assert lines[-1] == "10:05:51 btcusdt sell 0.1 at 102118.5  realized 86.85"
+
+
 def test_stream_quotes(api: MockAPI, fake: FakeCentrifugo) -> None:
     markets = ["btcusdt", "ethusdt", "eurusd"]
     queue_token(api, fake)

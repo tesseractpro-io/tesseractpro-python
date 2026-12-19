@@ -13,10 +13,14 @@ from ._realtime import (
     AsyncSubscription,
     CandleEvent,
     DrawingEvent,
+    FillEvent,
     LayoutEvent,
+    OrderEvent,
+    PositionEvent,
     QuoteEvent,
     Resync,
     TradesEvent,
+    TradingAccountEvent,
 )
 from .timeframe import Timeframe
 
@@ -151,6 +155,26 @@ class Realtime:
     def drawings(self) -> Subscription[DrawingEvent]:
         """Drawing events of the key's owner (`api_drawings:<user_id>`, `drawings:read`)."""
         return Subscription(self, self._async.drawings())
+
+    def orders(self) -> Subscription[OrderEvent]:
+        """Order changes of the owner's paper trading accounts (`api_orders:<user_id>`,
+        `trading:read`); a `Resync` after every subscribe, the first included."""
+        return Subscription(self, self._async.orders())
+
+    def fills(self) -> Subscription[FillEvent]:
+        """Fills of the owner's paper trading accounts (`api_fills:<user_id>`,
+        `trading:read`); a `Resync` after every subscribe, the first included."""
+        return Subscription(self, self._async.fills())
+
+    def positions(self) -> Subscription[PositionEvent]:
+        """Open positions, closes and margin warnings (`api_positions:<user_id>`,
+        `trading:read`); a `Resync` after every subscribe, the first included."""
+        return Subscription(self, self._async.positions())
+
+    def trading_accounts(self) -> Subscription[TradingAccountEvent]:
+        """Balances and account changes (`api_trading_accounts:<user_id>`,
+        `trading:read`); a `Resync` after every subscribe, the first included."""
+        return Subscription(self, self._async.trading_accounts())
 
     def _run(self, coro: Coroutine[Any, Any, R]) -> R:
         if self._closed and not self._loop.is_running():

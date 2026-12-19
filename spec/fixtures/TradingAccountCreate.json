@@ -1,0 +1,11 @@
+[
+  {
+    "name": "Breakout plan",
+    "market_type": "futures",
+    "initial_balance": 100000
+  },
+  {
+    "name": "Spot",
+    "market_type": "spot"
+  }
+]

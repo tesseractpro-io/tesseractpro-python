@@ -52,7 +52,15 @@ class ApiKeyInfo(APIModel):
     The first 12 characters of the key, as shown in Settings.
     """
     scopes: list[
-        Literal["market:read", "layouts:read", "layouts:write", "drawings:read", "drawings:write"]
+        Literal[
+            "market:read",
+            "layouts:read",
+            "layouts:write",
+            "drawings:read",
+            "drawings:write",
+            "trading:read",
+            "trading:write",
+        ]
         | str
     ]
     created_at: AwareDatetime
@@ -83,6 +91,13 @@ class RateLimits(APIModel):
     market_subscriptions_per_connection: int
     """
     Concurrent market channel subscriptions of one connection.
+    """
+    orders_per_minute: int | None = None
+    """
+    Trading writes per minute, per key; present for keys with
+    `trading:write`. They also count as writes. All of the account's
+    keys together get twice this.
+
     """
 
 
@@ -391,6 +406,336 @@ class RealtimeToken(APIModel):
     """
 
 
+class TradingAccount(APIModel):
+    id: UUID
+    name: str
+    broker: Literal["paper"]
+    """
+    Where orders go. `paper`, play money at live prices, is the only one. An open set.
+    """
+    market_type: Literal["spot", "futures"] | str
+    """
+    `spot` trades at 1x; `futures` with leverage up to `max_leverage`, long or short, with margin and liquidation.
+    """
+    currency: Annotated[str, Field(examples=["USDT"])]
+    """
+    Currency of the balance and of profit and loss.
+    """
+    initial_balance: float
+    """
+    The balance the account started with, and returns to on a reset.
+    """
+    max_leverage: int
+    """
+    Highest leverage an order may use; 1 on spot accounts.
+    """
+    status: Literal["active", "liquidated"] | str
+    """
+    `liquidated` when the account has no money and no positions left;
+    orders are refused (`account-liquidated`) until it is reset.
+
+    """
+    disabled: bool
+    """
+    Tesseract Pro disabled trading on this account: orders cannot be
+    placed, moved or closed (`trading-account-disabled`), but they can
+    be cancelled.
+
+    """
+    created_at: AwareDatetime
+
+
+class TradingAccountCreate(APIModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[str, Field(max_length=100, min_length=1)]
+    market_type: Literal["spot", "futures"] | str
+    initial_balance: Annotated[float, Field(gt=0.0, le=1000000000.0)] = 100000
+    """
+    Starting balance in USDT.
+    """
+
+
+class TradingAccountList(APIModel):
+    data: list[TradingAccount]
+
+
+class TradingBalance(APIModel):
+    account_id: UUID
+    currency: Annotated[str, Field(examples=["USDT"])]
+    available: float
+    """
+    Money free for new orders. Below zero when open losses exceed it.
+    """
+    locked: float
+    """
+    Margin held by open positions and reserved by resting orders.
+    """
+    total: float
+    """
+    Equity, `available + locked` plus the open profit or loss of the positions.
+    """
+
+
+class PositionExit(APIModel):
+    price: float
+    order_id: UUID
+    """
+    The order that closes the position at this price (listed with the open orders).
+    """
+
+
+class Position(APIModel):
+    account_id: UUID
+    market: Annotated[
+        str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
+    ]
+    """
+    Market identifier.
+    """
+    side: Literal["long", "short"] | str
+    quantity: float
+    """
+    Size in the market's base currency.
+    """
+    entry_price: float
+    """
+    Average price of the fills that opened and grew the position.
+    """
+    mark_price: float
+    """
+    The live price the profit or loss is calculated with.
+    """
+    leverage: float
+    margin_used: float
+    """
+    The position's own (isolated) margin, its initial margin. Its
+    effective margin is `margin_used + unrealized_pnl`; a margin
+    warning comes when that falls to 62.5% of `margin_used`, and the
+    position is liquidated at 50%.
+
+    """
+    liquidation_price: float
+    """
+    The mark price at which the position is liquidated.
+    """
+    unrealized_pnl: float
+    """
+    Open profit or loss at `mark_price`.
+    """
+    realized_pnl: float
+    """
+    Profit or loss already realized by reducing the position.
+    """
+    stop_loss: PositionExit | None
+    take_profit: PositionExit | None
+    opened_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
+class PositionList(APIModel):
+    data: list[Position]
+
+
+class PositionUpdate(APIModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    stop_loss_price: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    The stop loss price; `null` removes the stop loss.
+    """
+    take_profit_price: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    The take profit price; `null` removes the take profit.
+    """
+
+
+class Order(APIModel):
+    id: UUID
+    account_id: UUID
+    market: Annotated[
+        str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
+    ]
+    """
+    Market identifier.
+    """
+    side: Literal["buy", "sell"] | str
+    type: Literal["market", "limit", "stop", "stop_limit", "trailing_stop"] | str
+    """
+    The order's type. An `oco` placement becomes a `limit` and a `stop` order with the same `group_id`.
+    """
+    status: Literal["pending", "open", "filled", "cancelled", "rejected", "expired"] | str
+    """
+    `pending` and `open` orders are working (open orders); `filled`,
+    `cancelled`, `rejected` and `expired` are final (order history).
+    An `ioc` or `fok` order that cannot fill at once ends `cancelled`.
+
+    """
+    role: Literal["order", "stop_loss", "take_profit", "liquidation"] | str
+    """
+    `order`: placed by its owner. `stop_loss` and `take_profit`: a
+    position's stop loss or take profit (`updatePosition`).
+    `liquidation`: placed by Tesseract Pro to liquidate a position.
+
+    """
+    quantity: float
+    price: float | None
+    """
+    Limit price.
+    """
+    stop_price: float | None
+    """
+    Trigger price of a stop or stop limit order.
+    """
+    trail_amount: float | None
+    """
+    Trailing distance of a trailing stop, in price.
+    """
+    activation_price: float | None
+    """
+    Price at which a trailing stop starts trailing.
+    """
+    time_in_force: Literal["gtc", "ioc", "fok"] | str
+    """
+    `gtc` (good till cancelled) rests until it fills or is cancelled.
+    `ioc` (immediate or cancel) and `fok` (fill or kill) fill at once or
+    are cancelled; as every order fills completely in one fill, the two
+    behave the same.
+
+    """
+    post_only: bool
+    reduce_only: bool
+    leverage: float
+    group_id: str | None
+    """
+    Orders with the same group are cancelled together: the two
+    orders of an `oco`, or a position's stop loss and take profit.
+
+    """
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
+class OrderCreate(APIModel):
+    """
+    See `placeOrder` for the fields each type needs.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    market: Annotated[
+        str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
+    ]
+    """
+    Market identifier.
+    """
+    side: Literal["buy", "sell"] | str
+    type: Literal["market", "limit", "stop", "stop_limit", "oco", "trailing_stop"] | str
+    quantity: Annotated[float, Field(gt=0.0)]
+    """
+    In the market's base currency; a whole multiple of `lot_size`, at least `min_quantity`.
+    """
+    price: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    Limit price (`limit`, `stop_limit`, `oco`).
+    """
+    stop_price: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    Trigger price (`stop`, `stop_limit`, `oco`).
+    """
+    trail_amount: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    Trailing distance in price (`trailing_stop`).
+    """
+    activation_price: Annotated[float | None, Field(gt=0.0)] = None
+    """
+    Price at which a `trailing_stop` starts trailing; without it, at once.
+    """
+    time_in_force: Literal["gtc", "ioc", "fok"] | str | None = None
+    """
+    `ioc` and `fok` with `limit` orders only. Default `gtc`.
+    """
+    post_only: bool = False
+    """
+    With `limit` orders only, and not with `ioc` or `fok`.
+    """
+    reduce_only: bool = False
+    leverage: Literal[1, 2, 3, 5, 10, 20, 50, 75, 100] | int | None = None
+    """
+    Up to the account's `max_leverage`. Default 1.
+    """
+
+
+class OrderUpdate(APIModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    price: Annotated[float | None, Field(gt=0.0)] = None
+    stop_price: Annotated[float | None, Field(gt=0.0)] = None
+    activation_price: Annotated[float | None, Field(gt=0.0)] = None
+
+
+class OrderPlacement(APIModel):
+    orders: Annotated[list[Order], Field(max_length=2, min_length=1)]
+    """
+    The new order; for an `oco` its limit order, then its stop order.
+    """
+
+
+class OrderPage(APIModel):
+    data: list[Order]
+    next_cursor: str | None
+    """
+    Pass as `cursor` for the next page; `null` on the last page.
+    """
+
+
+class CancelledOrders(APIModel):
+    orders: Annotated[list[Order], Field(min_length=1)]
+    """
+    The cancelled order first, then the other orders of its group that were cancelled with it.
+    """
+
+
+class Fill(APIModel):
+    id: UUID
+    order_id: UUID
+    account_id: UUID
+    market: Annotated[
+        str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
+    ]
+    """
+    Market identifier.
+    """
+    side: Literal["buy", "sell"] | str
+    price: float
+    quantity: float
+    """
+    The order's whole quantity; orders fill in one fill.
+    """
+    commission: float
+    """
+    Fee charged; paper accounts charge none.
+    """
+    realized_pnl: float
+    """
+    Profit or loss this fill realized by reducing or closing a position; 0 for a fill that only opened or grew one.
+    """
+    leverage: float
+    created_at: AwareDatetime
+
+
+class FillPage(APIModel):
+    data: list[Fill]
+    next_cursor: str | None
+    """
+    Pass as `cursor` for the next page; `null` on the last page.
+    """
+
+
 class Problem(APIModel):
     """
     RFC 9457 problem details with Tesseract Pro extensions.
@@ -434,6 +779,11 @@ class Problem(APIModel):
             "rate-limited",
             "internal",
             "unavailable",
+            "order-rejected",
+            "idempotency-key-required",
+            "trading-suspended",
+            "trading-account-disabled",
+            "trading-disabled",
         ]
         | str
     )
@@ -442,7 +792,15 @@ class Problem(APIModel):
     """
     request_id: str
     scope: (
-        Literal["market:read", "layouts:read", "layouts:write", "drawings:read", "drawings:write"]
+        Literal[
+            "market:read",
+            "layouts:read",
+            "layouts:write",
+            "drawings:read",
+            "drawings:write",
+            "trading:read",
+            "trading:write",
+        ]
         | str
         | None
     ) = None
@@ -458,6 +816,28 @@ class Problem(APIModel):
     With `api-key-blocked` or `api-access-suspended`, when the block
     ends on its own; absent when it lasts until Tesseract Pro lifts it.
 
+    """
+    reason: (
+        Literal[
+            "market-closed",
+            "insufficient-margin",
+            "limit-would-fill",
+            "stop-would-trigger",
+            "post-only-would-fill",
+            "price-not-on-tick",
+            "quantity-not-on-lot",
+            "quantity-below-min",
+            "reduce-only-would-increase",
+            "oco-invalid-prices",
+            "invalid-leverage",
+            "account-liquidated",
+            "order-not-live",
+        ]
+        | str
+        | None
+    ) = None
+    """
+    With `order-rejected`, why the order was refused.
     """
 
 

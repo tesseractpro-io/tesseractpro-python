@@ -1,0 +1,9 @@
+[
+  {
+    "price": 100500
+  },
+  {
+    "stop_price": 99000,
+    "activation_price": 103500
+  }
+]

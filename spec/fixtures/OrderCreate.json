@@ -1,0 +1,41 @@
+[
+  {
+    "market": "btcusdt",
+    "side": "buy",
+    "type": "limit",
+    "quantity": 0.05,
+    "price": 101000,
+    "leverage": 10
+  },
+  {
+    "market": "btcusdt",
+    "side": "sell",
+    "type": "market",
+    "quantity": 0.1,
+    "reduce_only": true
+  },
+  {
+    "market": "btcusdt",
+    "side": "sell",
+    "type": "oco",
+    "quantity": 0.1,
+    "price": 106000,
+    "stop_price": 99500
+  },
+  {
+    "market": "btcusdt",
+    "side": "sell",
+    "type": "trailing_stop",
+    "quantity": 0.1,
+    "trail_amount": 250,
+    "activation_price": 103000
+  },
+  {
+    "market": "btcusdt",
+    "side": "buy",
+    "type": "limit",
+    "quantity": 0.05,
+    "price": 100000,
+    "time_in_force": "ioc"
+  }
+]

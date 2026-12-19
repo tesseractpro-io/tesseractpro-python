@@ -12,24 +12,30 @@ from tesseractpro._base import APIModel
 from .models import (
     Candle,
     Drawing,
+    Fill,
     Layout,
+    Order,
+    Position,
     Quote,
     Timeframe,
     Trade,
+    TradingAccount,
+    TradingBalance,
 )
 
 
 class Origin(APIModel):
-    source: Literal["app", "api", "console"] | str
+    source: Literal["app", "api", "console", "system"] | str
     """
     Where the change was made: the app, a request with an API key, or
-    the live console of the API documentation. New values may appear
-    within v1.
+    the live console of the API documentation; `system` for changes
+    Tesseract Pro makes itself (a paper trading account liquidated,
+    disabled or enabled). New values may appear within v1.
 
     """
     key_id: UUID | None
     """
-    The API key that made the change; `null` for the app and the console.
+    The API key that made the change; `null` when no API key made it.
     """
 
 
@@ -160,6 +166,156 @@ class DrawingsClearedEnvelope(APIModel):
     Payload version.
     """
     data: Annotated[DrawingsClearedData, Field(title="DrawingsClearedData")]
+
+
+class TradingEventBase(APIModel):
+    occurred_at: AwareDatetime
+
+
+class OrderData(TradingEventBase):
+    order: Order
+
+
+class OrderEnvelope(APIModel):
+    type: Literal["order.updated"]
+    v: Literal[1]
+    """
+    Payload version.
+    """
+    data: Annotated[OrderData, Field(title="OrderData")]
+
+
+class FillData(TradingEventBase):
+    fill: Fill
+
+
+class FillEnvelope(APIModel):
+    type: Literal["fill"]
+    v: Literal[1]
+    """
+    Payload version.
+    """
+    data: Annotated[FillData, Field(title="FillData")]
+
+
+class PositionsData(TradingEventBase):
+    account_id: UUID
+    positions: list[Position]
+    """
+    Every open position of the account; empty when none is left.
+    """
+
+
+class PositionsEnvelope(APIModel):
+    type: Literal["positions"]
+    v: Literal[1]
+    """
+    Payload version.
+    """
+    data: Annotated[PositionsData, Field(title="PositionsData")]
+
+
+class PositionClosedData(TradingEventBase):
+    account_id: UUID
+    market: Annotated[
+        str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
+    ]
+    """
+    Market identifier.
+    """
+    side: Literal["long", "short"] | str
+    quantity: float
+    entry_price: float
+    exit_price: float
+    realized_pnl: float
+    leverage: float
+    reason: Literal["manual", "stop_loss", "take_profit", "liquidation"] | str
+    """
+    `manual`: closed by an order of the owner (the app, the API, a
+    close); `stop_loss` and `take_profit`: by the position's own
+    order; `liquidation`: liquidated by Tesseract Pro.
+
+    """
+    fill_id: UUID
+    """
+    The closing fill.
+    """
+
+
+class PositionClosedEnvelope(APIModel):
+    type: Literal["position.closed"]
+    v: Literal[1]
+    """
+    Payload version.
+    """
+    data: Annotated[PositionClosedData, Field(title="PositionClosedData")]
+
+
+class MarginWarningData(TradingEventBase):
+    account_id: UUID
+    market: Annotated[
+        str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
+    ]
+    """
+    Market identifier.
+    """
+    side: Literal["long", "short"] | str
+    margin_ratio: float
+    """
+    Effective margin over initial margin. The warning comes at
+    0.625 and repeats while the position stays close; the
+    position is liquidated at 0.5.
+
+    """
+    liquidation_price: float
+
+
+class MarginWarningEnvelope(APIModel):
+    type: Literal["margin.warning"]
+    v: Literal[1]
+    """
+    Payload version.
+    """
+    data: Annotated[MarginWarningData, Field(title="MarginWarningData")]
+
+
+class BalanceData(TradingEventBase):
+    balance: TradingBalance
+
+
+class BalanceEnvelope(APIModel):
+    type: Literal["balance"]
+    v: Literal[1]
+    """
+    Payload version.
+    """
+    data: Annotated[BalanceData, Field(title="BalanceData")]
+
+
+class TradingAccountData(AccountEventBase):
+    account: TradingAccount
+
+
+class TradingAccountEnvelope(APIModel):
+    type: Literal["trading_account.created", "trading_account.updated"]
+    v: Literal[1]
+    """
+    Payload version.
+    """
+    data: Annotated[TradingAccountData, Field(title="TradingAccountData")]
+
+
+class TradingAccountDeletedData(AccountEventBase):
+    account_id: UUID
+
+
+class TradingAccountDeletedEnvelope(APIModel):
+    type: Literal["trading_account.deleted"]
+    v: Literal[1]
+    """
+    Payload version.
+    """
+    data: Annotated[TradingAccountDeletedData, Field(title="TradingAccountDeletedData")]
 
 
 class LayoutData(AccountEventBase):

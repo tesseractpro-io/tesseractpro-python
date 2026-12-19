@@ -17,12 +17,20 @@ from tesseractpro import (
     TesseractPro,
 )
 from tesseractpro.types import (
+    BalanceEnvelope,
     CandleEnvelope,
     DrawingDeletedEnvelope,
     DrawingEnvelope,
     DrawingsClearedEnvelope,
+    FillEnvelope,
+    MarginWarningEnvelope,
+    OrderEnvelope,
+    PositionClosedEnvelope,
+    PositionsEnvelope,
     QuoteEnvelope,
     TradesEnvelope,
+    TradingAccountDeletedEnvelope,
+    TradingAccountEnvelope,
 )
 
 from . import spec
@@ -133,6 +141,90 @@ async def test_market_channel_resyncs_after_reconnect(
         assert await anext(sub) == Resync("api_quotes:btcusdt")
 
 
+async def test_trading_channels_are_typed(
+    aclient: AsyncTesseractPro, api: MockAPI, fake: FakeCentrifugo
+) -> None:
+    queue_token(api, fake, "t1")
+    async with aclient.realtime() as rt:
+        orders, fills = rt.orders(), rt.fills()
+        positions, accounts = rt.positions(), rt.trading_accounts()
+        for sub in (orders, fills, positions, accounts):
+            await sub.subscribe()
+            # No history: the state to start from is read over REST.
+            assert await anext(sub) == Resync(sub.channel)
+        assert [orders.channel, fills.channel, positions.channel, accounts.channel] == [
+            f"api_orders:{USER}",
+            f"api_fills:{USER}",
+            f"api_positions:{USER}",
+            f"api_trading_accounts:{USER}",
+        ]
+        publications = [
+            (orders.channel, "OrderEnvelope", 0),
+            (fills.channel, "FillEnvelope", 0),
+            (positions.channel, "PositionsEnvelope", 0),
+            (positions.channel, "PositionClosedEnvelope", 0),
+            (positions.channel, "MarginWarningEnvelope", 0),
+            (accounts.channel, "BalanceEnvelope", 0),
+            (accounts.channel, "TradingAccountEnvelope", 1),
+            (accounts.channel, "TradingAccountDeletedEnvelope", 0),
+        ]
+        for channel, name, index in publications:
+            await asyncio.to_thread(fake.publish, channel, event(name, index))
+
+        order = await anext(orders)
+        assert isinstance(order, OrderEnvelope)
+        assert order.data.order.status == "open"
+        fill = await anext(fills)
+        assert isinstance(fill, FillEnvelope)
+        assert fill.data.fill.realized_pnl == 86.85
+        snapshot, closed, warning = [await anext(positions) for _ in range(3)]
+        assert isinstance(snapshot, PositionsEnvelope)
+        assert snapshot.data.positions[0].stop_loss is not None
+        assert isinstance(closed, PositionClosedEnvelope)
+        assert closed.data.reason == "take_profit"
+        assert isinstance(warning, MarginWarningEnvelope)
+        assert warning.data.margin_ratio == 0.61
+        balance, updated, deleted = [await anext(accounts) for _ in range(3)]
+        assert isinstance(balance, BalanceEnvelope)
+        assert balance.data.balance.available == 98478.55
+        assert isinstance(updated, TradingAccountEnvelope)
+        assert updated.type == "trading_account.updated"
+        assert isinstance(deleted, TradingAccountDeletedEnvelope)
+
+
+async def test_trading_channel_resyncs_after_every_reconnect(
+    aclient: AsyncTesseractPro, api: MockAPI, fake: FakeCentrifugo
+) -> None:
+    # Trading channels keep no history: whatever happened before the subscribe
+    # or while disconnected is lost, so the subscription asks for a re-read
+    # after the first subscribe and after each reconnect.
+    channel = f"api_fills:{USER}"
+    queue_token(api, fake, "t1")
+    async with aclient.realtime() as rt, rt.fills() as sub:
+        assert await anext(sub) == Resync(channel)
+        for _ in range(2):
+            await asyncio.to_thread(fake.drop_connections)
+            assert await anext(sub) == Resync(channel)
+        await asyncio.to_thread(fake.publish, channel, event("FillEnvelope"))
+        assert isinstance(await anext(sub), FillEnvelope)
+
+
+async def test_trading_channel_needs_trading_read(
+    aclient: AsyncTesseractPro, api: MockAPI, fake: FakeCentrifugo
+) -> None:
+    fake.valid_tokens.add("t1")
+    body = dict(
+        spec.fixtures("RealtimeToken")[0],
+        token="t1",
+        websocket_url=fake.url,
+        channels=["api_quotes:{market}", f"api_drawings:{USER}"],
+    )
+    api.queue("createRealtimeToken", body=body)
+    async with aclient.realtime() as rt:
+        with pytest.raises(SubscriptionPermissionError, match="api_orders"):
+            await rt.orders().subscribe()
+
+
 async def test_permission_denied_is_typed(
     aclient: AsyncTesseractPro, api: MockAPI, fake: FakeCentrifugo
 ) -> None:
@@ -223,3 +315,14 @@ def test_sync_realtime(client: TesseractPro, api: MockAPI, fake: FakeCentrifugo)
         fake.channel("api_trades:eurusd").error = (103, "permission denied")
         with pytest.raises(SubscriptionPermissionError):
             rt.trades("eurusd").subscribe()
+
+
+def test_sync_trading_channels(client: TesseractPro, api: MockAPI, fake: FakeCentrifugo) -> None:
+    queue_token(api, fake, "t1")
+    with client.realtime() as rt, rt.orders() as orders, rt.positions() as positions:
+        assert next(orders) == Resync(f"api_orders:{USER}")
+        assert next(positions) == Resync(f"api_positions:{USER}")
+        fake.publish(f"api_orders:{USER}", event("OrderEnvelope"))
+        fake.publish(f"api_positions:{USER}", event("PositionsEnvelope"))
+        assert isinstance(next(orders), OrderEnvelope)
+        assert isinstance(next(positions), PositionsEnvelope)
