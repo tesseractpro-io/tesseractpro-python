@@ -1,0 +1,19 @@
+[
+  {
+    "id": "input_0",
+    "title": "Length",
+    "type": "int",
+    "default": 14,
+    "min": 1
+  },
+  {
+    "id": "input_1",
+    "title": "Source",
+    "type": "source",
+    "default": "close",
+    "options": [
+      "close",
+      "open"
+    ]
+  }
+]

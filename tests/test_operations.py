@@ -11,11 +11,13 @@ import pytest
 from tesseractpro import AsyncPage, AsyncTesseractPro, SyncPage, TesseractPro
 from tesseractpro.types import (
     Chart,
+    ChartIndicator,
     DocHit,
     DocPage,
     Drawing,
     DrawingTool,
     Fill,
+    IndicatorOutput,
     Layout,
     LayoutSummary,
     Market,
@@ -25,7 +27,9 @@ from tesseractpro.types import (
     Position,
     Quote,
     RealtimeToken,
+    Script,
     ScriptCheck,
+    ScriptSummary,
     TradingAccount,
     TradingBalance,
     View,
@@ -40,6 +44,9 @@ DRAWING = "0c4d2a1b-6e8f-4a0b-9c1d-2e3f4a5b6c7d"
 TOOL = "7f0c6a52-2b8e-4c41-9a51-0d2f3c8e9b10"
 ACCOUNT = "8a3e5c1f-2b4d-4e6f-9a1b-3c5d7e9f0a2b"
 ORDER = "4f2a9c7e-1b3d-4e5f-8a6b-7c9d0e1f2a3b"
+SCRIPT = "2b7d4c1e-9f3a-4e6b-8c2d-1a5f7e9b3c4d"
+INDICATOR = "6f1e2d3c-4b5a-4968-8778-695a4b3c2d1e"
+RSI = '//@version=6\nindicator("RSI")\nplot(ta.rsi(close, 14))\n'
 POINTS: list[PointDict] = [
     {"time": 1765958400000.0, "price": 101250.5},
     {"time": 1766044800000.0, "price": 1.0},
@@ -316,6 +323,58 @@ OPERATIONS: dict[str, tuple[str, SyncCall, AsyncCall, type]] = {
         lambda c: c.docs.get("tscript", path="reference/ta", language="nl"),
         lambda c: c.docs.get("tscript", path="reference/ta", language="nl"),
         DocPage,
+    ),
+    "listScripts": (
+        "scripts.list",
+        lambda c: c.scripts.list(limit=20),
+        lambda c: c.scripts.list(limit=20),
+        ScriptSummary,
+    ),
+    "getScript": (
+        "scripts.get",
+        lambda c: c.scripts.get(SCRIPT),
+        lambda c: c.scripts.get(SCRIPT),
+        Script,
+    ),
+    "createScript": (
+        "scripts.create",
+        lambda c: c.scripts.create(name="RSI bands", source=RSI, description="RSI."),
+        lambda c: c.scripts.create(name="RSI bands", source=RSI, description="RSI."),
+        Script,
+    ),
+    "updateScript": (
+        "scripts.update",
+        lambda c: c.scripts.update(SCRIPT, name="RSI 70/30", if_match='"s1"'),
+        lambda c: c.scripts.update(SCRIPT, name="RSI 70/30", if_match='"s1"'),
+        Script,
+    ),
+    "listChartIndicators": (
+        "layouts.charts.indicators.list",
+        lambda c: c.layouts.charts.indicators.list(LAYOUT, "chart-1"),
+        lambda c: c.layouts.charts.indicators.list(LAYOUT, "chart-1"),
+        ChartIndicator,
+    ),
+    "addIndicator": (
+        "layouts.charts.indicators.add",
+        lambda c: c.layouts.charts.indicators.add(
+            LAYOUT, "chart-1", script_id=SCRIPT, inputs={"input_0": 21}
+        ),
+        lambda c: c.layouts.charts.indicators.add(
+            LAYOUT, "chart-1", script_id=SCRIPT, inputs={"input_0": 21}
+        ),
+        ChartIndicator,
+    ),
+    "removeIndicator": (
+        "layouts.charts.indicators.remove",
+        lambda c: c.layouts.charts.indicators.remove(LAYOUT, "chart-1", INDICATOR),
+        lambda c: c.layouts.charts.indicators.remove(LAYOUT, "chart-1", INDICATOR),
+        type(None),
+    ),
+    "getIndicatorOutput": (
+        "layouts.charts.indicators.output",
+        lambda c: c.layouts.charts.indicators.output(LAYOUT, "chart-1", INDICATOR, bars=10),
+        lambda c: c.layouts.charts.indicators.output(LAYOUT, "chart-1", INDICATOR, bars=10),
+        IndicatorOutput,
     ),
     "checkScript": (
         "scripts.check",
