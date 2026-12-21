@@ -100,6 +100,8 @@ HTTP client with `close()` (`await client.close()`) or a `with` / `async with` b
 | `client.markets` | `list()`, `get(market)`, `quotes(markets)`, `candles(market, timeframe=…)`, `trades(market)` | `market:read` |
 | `client.layouts` | `list()`, `get(layout_id)` | `layouts:read` |
 | `client.layouts.charts` | `get(layout_id, chart_id)`, `update(layout_id, chart_id, market=…, timeframe=…)` | `layouts:read`, `layouts:write` |
+| `client.views` | `list()`, `get(view_id)`, `set_range(view_id, span=…)`, `add_indicator(view_id, script_id=…, inputs=…)` | `layouts:read`, `layouts:write` |
+| `client.indicators` | `list(query=…)` | `layouts:read` |
 | `client.drawing_tools` | `list()` | `drawings:read` |
 | `client.drawings` | `list(layout_id, market=…)`, `create(layout_id, …)`, `get(id)`, `update(id, …)`, `delete(id)` | `drawings:read`, `drawings:write` |
 | `client.trading.accounts` | `list()`, `create(name=…, market_type=…)`, `get(id)`, `delete(id)`, `reset(id)`, `balance(id)` | `trading:read`, `trading:write` |
@@ -108,7 +110,8 @@ HTTP client with `close()` (`await client.close()`) or a `with` / `async with` b
 | `client.trading.fills` | `list(account_id, market=…, realized=…)` | `trading:read` |
 | `client.realtime_tokens` | `create()` | any |
 | `client.docs` | `search(query, book=…, language=…, limit=…)`, `get(book, path=…, language=…)` | any |
-| `client.scripts` | `check(source)` | `scripts:read` |
+| `client.scripts` | `list()`, `get(script_id)`, `create(name=…, source=…)`, `update(script_id, …)`, `check(source)` | `scripts:read`, `scripts:write` |
+| `client.layouts.charts.indicators` | `list(layout_id, chart_id)`, `add(layout_id, chart_id, script_id=…, inputs=…)`, `remove(layout_id, chart_id, indicator_id)`, `output(layout_id, chart_id, indicator_id, bars=…)` | `layouts:read`, `layouts:write` |
 | `client.realtime()` | `quotes(market)`, `candles(market, timeframe)`, `trades(market)`, `layouts()`, `drawings()`, `orders()`, `fills()`, `positions()`, `trading_accounts()` | per channel |
 
 Responses are Pydantic models from `tesseractpro.types`. Unknown fields are ignored and fields

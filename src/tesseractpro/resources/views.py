@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from .._core import parse_model, path_param
-from .._generated.models import View, ViewList
+from .._generated.models import ChartIndicator, View, ViewList
+from .layouts import indicator_body
 
 if TYPE_CHECKING:
     from .._async_client import AsyncTesseractPro
@@ -58,6 +61,24 @@ class Views:
         )
         return parse_model(View, response)
 
+    def add_indicator(
+        self,
+        view_id: str,
+        *,
+        script_id: str | UUID,
+        inputs: Mapping[str, Any] | None = None,
+        idempotency_key: str | None = None,
+    ) -> ChartIndicator:
+        """Puts an indicator script on the view's chart (`addViewIndicator`);
+        open apps show it at once."""
+        response = self._client._request(
+            "POST",
+            f"/views/{path_param(view_id)}/indicators",
+            json=indicator_body(script_id, inputs),
+            idempotency_key=idempotency_key,
+        )
+        return parse_model(ChartIndicator, response)
+
 
 class AsyncViews:
     """The charts open in the app, one view per browser tab, window or phone
@@ -92,3 +113,21 @@ class AsyncViews:
             "PUT", f"/views/{path_param(view_id)}/range", json=_view_range(span, start, end)
         )
         return parse_model(View, response)
+
+    async def add_indicator(
+        self,
+        view_id: str,
+        *,
+        script_id: str | UUID,
+        inputs: Mapping[str, Any] | None = None,
+        idempotency_key: str | None = None,
+    ) -> ChartIndicator:
+        """Puts an indicator script on the view's chart (`addViewIndicator`);
+        open apps show it at once."""
+        response = await self._client._request(
+            "POST",
+            f"/views/{path_param(view_id)}/indicators",
+            json=indicator_body(script_id, inputs),
+            idempotency_key=idempotency_key,
+        )
+        return parse_model(ChartIndicator, response)

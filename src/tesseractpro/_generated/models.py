@@ -86,6 +86,7 @@ class ApiKeyInfo(APIModel):
             "trading:read",
             "trading:write",
             "scripts:read",
+            "scripts:write",
         ]
         | str
     ]
@@ -136,8 +137,9 @@ class RateLimits(APIModel):
     """
     script_checks_per_minute: int | None = None
     """
-    Script checks (`checkScript`) per minute, per key; present for
-    keys with `scripts:read`. They do not count as writes. All of the
+    Script checks (`checkScript`) and indicator runs
+    (`getIndicatorOutput`) per minute, per key; present for keys with
+    `scripts:read`. They do not count as reads or writes. All of the
     account's keys together get twice this.
 
     """
@@ -693,6 +695,291 @@ class ScriptDiagnostic(APIModel):
     message: str
     """
     What is wrong, in English.
+    """
+
+
+class ScriptSummary(APIModel):
+    """
+    One of your scripts.
+    """
+
+    id: UUID
+    """
+    The script's id.
+    """
+    name: str
+    """
+    The script's name, as the script editor lists it.
+    """
+    description: str
+    """
+    What the script does, in your words; empty when not given.
+    """
+    type: Literal["indicator", "library", "tool"] | str
+    """
+    `indicator`, `library` for a script that declares `library()`, or `tool` for a drawing tool made in the script editor.
+    """
+    overlay: bool
+    """
+    The indicator draws on the price, not in a pane of its own.
+    """
+    revision: int
+    """
+    The number of the script's latest revision; every new source is a new one.
+    """
+    created_at: AwareDatetime
+    """
+    When the script was created.
+    """
+    updated_at: AwareDatetime
+    """
+    When the script last changed.
+    """
+
+
+class ScriptPage(APIModel):
+    """
+    A page of your scripts.
+    """
+
+    data: list[ScriptSummary]
+    """
+    The scripts of this page, the most recently changed first.
+    """
+    next_cursor: str | None
+    """
+    Pass as `cursor` for the next page; `null` on the last page.
+    """
+
+
+class ScriptInput(APIModel):
+    """
+    An input of a script, a setting of its indicators.
+    """
+
+    id: Annotated[str, Field(examples=["input_0"])]
+    """
+    The input's id, the key of its value in an indicator's `inputs`.
+    """
+    title: str
+    """
+    The input's title in the indicator's settings.
+    """
+    type: str
+    """
+    The input's type: `int`, `float`, `bool`, `string`, `color`, `source`, `timeframe`, `symbol`, `session` and others.
+    """
+    default: Any
+    """
+    The value the input has unless an indicator sets it.
+    """
+    min: float | None = None
+    """
+    The smallest value of a number input; absent for no bound.
+    """
+    max: float | None = None
+    """
+    The largest value of a number input; absent for no bound.
+    """
+    step: float | None = None
+    """
+    The step of a number input; absent when not set.
+    """
+    options: list[str] | None = None
+    """
+    The values the input allows; absent when any value of its type is allowed.
+    """
+
+
+class ScriptCreate(APIModel):
+    """
+    A new script.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[str, Field(max_length=100, min_length=1)]
+    """
+    The script's name.
+    """
+    description: Annotated[str | None, Field(max_length=2000)] = None
+    """
+    What the script does.
+    """
+    source: Annotated[str, Field(max_length=200000, min_length=1)]
+    """
+    The script's TScript source.
+    """
+
+
+class ScriptUpdate(APIModel):
+    """
+    Changes to a script; fields left out keep their value. Set at least one.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: Annotated[str | None, Field(max_length=100, min_length=1)] = None
+    """
+    The script's new name.
+    """
+    description: Annotated[str | None, Field(max_length=2000)] = None
+    """
+    The script's new description.
+    """
+    source: Annotated[str | None, Field(max_length=200000, min_length=1)] = None
+    """
+    The script's new TScript source, saved as a new revision.
+    """
+
+
+class Indicator(APIModel):
+    """
+    An indicator you can put on a chart.
+    """
+
+    script_id: UUID
+    """
+    The indicator's script, the `script_id` that `addIndicator` takes.
+    """
+    name: str
+    """
+    The indicator's name.
+    """
+    description: str
+    """
+    What the indicator shows; empty when its author gives none.
+    """
+    source: Literal["built_in", "own", "shared"] | str
+    """
+    `built_in` for an indicator by Tesseract Pro, `own` for one of your scripts, `shared` for one another user published or shared with you.
+    """
+    overlay: bool
+    """
+    The indicator draws on the price, not in a pane of its own.
+    """
+    order_flow: bool
+    """
+    The indicator reads recorded trades and draws nothing on a market without them (`MarketCapabilities.trades`).
+    """
+    inputs: list[ScriptInput]
+    """
+    The indicator's inputs with their defaults.
+    """
+
+
+class IndicatorPage(APIModel):
+    """
+    A page of indicators.
+    """
+
+    data: list[Indicator]
+    """
+    The indicators of this page, the best match first, then the built-in ones, then by name.
+    """
+    next_cursor: str | None
+    """
+    Pass as `cursor` for the next page; `null` on the last page.
+    """
+
+
+class ChartIndicator(APIModel):
+    """
+    An indicator on a chart.
+    """
+
+    id: str
+    """
+    The indicator's id on its layout.
+    """
+    layout_id: UUID
+    """
+    The layout the indicator is on.
+    """
+    chart_id: Annotated[str, Field(max_length=64, min_length=1, pattern="^[A-Za-z0-9_-]+$")]
+    """
+    The chart the indicator is on.
+    """
+    script_id: UUID
+    """
+    The script the indicator runs.
+    """
+    overlay: bool
+    """
+    The indicator draws on the price, not in a pane of its own.
+    """
+    inputs: dict[str, Any]
+    """
+    The inputs the indicator sets, by input id; the others have their default.
+    """
+
+
+class ChartIndicatorList(APIModel):
+    """
+    The indicators on a chart.
+    """
+
+    data: list[ChartIndicator]
+    """
+    The indicators, those on the price first, each group in the order they were added.
+    """
+
+
+class ChartIndicatorCreate(APIModel):
+    """
+    An indicator to put on a chart.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    script_id: UUID
+    """
+    An indicator script you may use (one of yours, a built-in one or one shared with you).
+    """
+    inputs: dict[str, Any] | None = None
+    """
+    Values of the script's inputs by input id (`ScriptInput.id`), at most 64; the others keep their default.
+    """
+
+
+class IndicatorPlot(APIModel):
+    """
+    One plot of an indicator.
+    """
+
+    id: str
+    """
+    The plot's id in the script's output.
+    """
+    title: str
+    """
+    The plot's title; empty when the script gives none.
+    """
+    values: list[float | None]
+    """
+    The plot's value on each bar of `time`; `null` where it has none.
+    """
+
+
+class IndicatorLog(APIModel):
+    """
+    A message a script logged.
+    """
+
+    time: int
+    """
+    The opening time of the bar it was logged on, epoch milliseconds.
+    """
+    level: str
+    """
+    `info`, `warn` or `error`.
+    """
+    message: str
+    """
+    The message.
     """
 
 
@@ -1476,6 +1763,7 @@ class Problem(APIModel):
             "trading:read",
             "trading:write",
             "scripts:read",
+            "scripts:write",
         ]
         | str
         | None
@@ -1684,4 +1972,69 @@ class ScriptCheck(APIModel):
     diagnostics: list[ScriptDiagnostic]
     """
     The errors, warnings and notes, in the order the check found them; empty for a clean script.
+    """
+
+
+class Script(ScriptSummary):
+    """
+    One of your scripts, with its source and its inputs.
+    """
+
+    source: str
+    """
+    The script's TScript source, as last saved.
+    """
+    inputs: list[ScriptInput]
+    """
+    The script's inputs, as compiled from the source when it was saved; empty for a script that did not compile.
+    """
+
+
+class IndicatorOutput(APIModel):
+    """
+    What an indicator draws on the newest bars of its chart, or why it does not run.
+    """
+
+    indicator_id: str
+    """
+    The indicator.
+    """
+    script_id: UUID
+    """
+    The script it runs.
+    """
+    market: Annotated[
+        str, Field(examples=["btcusdt", "eurusd", "btc.d"], pattern="^[a-z0-9][a-z0-9._-]{0,21}$")
+    ]
+    """
+    Market identifier.
+    """
+    timeframe: Annotated[
+        str,
+        Field(
+            examples=["1m", "15m", "4h", "1D", "1W", "1M"], pattern="^[1-9][0-9]{0,3}(s|m|h|D|W|M)$"
+        ),
+    ]
+    """
+    Integer multiple and unit; see Conventions.
+    """
+    ok: bool
+    """
+    The indicator ran; `false` with `error` when it did not.
+    """
+    error: str | None
+    """
+    Why the indicator did not run (a compile error, or an error while it ran), as the chart shows it; `null` when it ran.
+    """
+    time: list[int]
+    """
+    The opening times of the bars, oldest first, epoch milliseconds; empty when it did not run.
+    """
+    plots: list[IndicatorPlot]
+    """
+    The indicator's plots, in the order the script declares them.
+    """
+    logs: list[IndicatorLog]
+    """
+    The last 50 messages the script logged over the run.
     """

@@ -18,6 +18,7 @@ from ._realtime import DEFAULT_REALTIME_TIMEOUT, AsyncRealtime
 from .resources.account import AsyncMe, AsyncRealtimeTokens
 from .resources.docs import AsyncDocs
 from .resources.drawings import AsyncDrawings, AsyncDrawingTools
+from .resources.indicators import AsyncIndicatorCatalog
 from .resources.layouts import AsyncLayouts
 from .resources.markets import AsyncMarkets
 from .resources.scripts import AsyncScripts
@@ -41,6 +42,7 @@ class AsyncTesseractPro:
     markets: AsyncMarkets
     layouts: AsyncLayouts
     views: AsyncViews
+    indicators: AsyncIndicatorCatalog
     drawing_tools: AsyncDrawingTools
     drawings: AsyncDrawings
     trading: AsyncTrading
@@ -75,6 +77,7 @@ class AsyncTesseractPro:
         self.markets = AsyncMarkets(self)
         self.layouts = AsyncLayouts(self)
         self.views = AsyncViews(self)
+        self.indicators = AsyncIndicatorCatalog(self)
         self.drawing_tools = AsyncDrawingTools(self)
         self.drawings = AsyncDrawings(self)
         self.trading = AsyncTrading(self)
