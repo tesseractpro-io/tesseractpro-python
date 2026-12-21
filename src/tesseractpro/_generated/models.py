@@ -51,6 +51,14 @@ Market identifier.
 """
 
 
+ChartId = TypeAliasType(
+    "ChartId", Annotated[str, Field(max_length=64, min_length=1, pattern="^[A-Za-z0-9_-]+$")]
+)
+"""
+A chart's id, unique within its layout.
+"""
+
+
 class ApiKeyInfo(APIModel):
     """
     An API key as Settings shows it; never the key itself.
@@ -354,8 +362,9 @@ class Chart(APIModel):
     """
     market: MarketId | None
     """
-    The chart's own market; `null` when the chart follows the market
-    selected in the app, which is not stored with the layout.
+    The market the chart shows: its own, else the layout's market (the
+    one last selected in the app on this layout); `null` when the
+    layout has no market saved yet.
 
     """
     timeframe: Timeframe | None
@@ -391,6 +400,111 @@ class ChartUpdate(APIModel):
     ] = None
     """
     The timeframe the chart shows from now on.
+    """
+
+
+class View(APIModel):
+    """
+    A chart open in the app: one browser tab, window or phone showing
+    the app.
+
+    """
+
+    id: Annotated[str, Field(examples=["v-8Kq2mZ4tW1"])]
+    """
+    The view's id, for as long as its tab stays open.
+    """
+    label: Annotated[str, Field(examples=["Chrome on macOS", "Safari on iOS"])]
+    """
+    The browser and operating system of the tab, to tell views apart.
+    """
+    device: Annotated[str, Field(examples=["desktop", "phone"])]
+    """
+    Whether the app runs on a computer or a phone. An open set; new values may appear within v1.
+    """
+    current: bool
+    """
+    The view the user interacted with last (focus, click, scroll,
+    key): the chart the user means by "my chart". At most one view is
+    current.
+
+    """
+    layout_id: UUID | None
+    """
+    The layout the tab shows; `null` before it shows one.
+    """
+    chart_id: ChartId | None
+    """
+    The chart the tab shows, the focused one when the layout holds several; `null` before it shows one.
+    """
+    market: MarketId | None
+    """
+    The market the chart shows.
+    """
+    timeframe: Timeframe | None
+    """
+    `null` when the chart's timeframe cannot be written in the public form (below one second).
+    """
+    visible_start: int | None
+    """
+    Open time of the first bar on screen, epoch ms; `null` before the chart shows bars.
+    """
+    visible_end: int | None
+    """
+    Open time of the last bar on screen, epoch ms; `null` before the chart shows bars.
+    """
+    live: bool
+    """
+    The newest bar is on screen and the chart follows new bars.
+    """
+    opened_at: AwareDatetime
+    """
+    When the tab opened.
+    """
+    last_active_at: AwareDatetime | None
+    """
+    When the user last interacted with the tab; `null` when not yet.
+    """
+
+
+class ViewList(APIModel):
+    """
+    Every chart open in the app, the current one first.
+    """
+
+    data: list[View]
+    """
+    The open views, the current one first, then by when the user last interacted with them.
+    """
+
+
+class ViewRange(APIModel):
+    """
+    The time range to show. One of: `span`; `span` and `end`; `start`
+    and `end`; `start`; `end`.
+
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    span: Annotated[
+        str | None, Field(examples=["2W", "3M"], pattern="^[1-9][0-9]{0,3}(m|h|D|W|M|Y)$")
+    ] = None
+    """
+    How much time to show, ending at `end` or, without it, at the
+    newest bar: a count and a unit, `m` minutes, `h` hours, `D` days,
+    `W` weeks, `M` months, `Y` years (`90m`, `12h`, `5D`, `2W`, `3M`,
+    `1Y`). Not with `start`.
+
+    """
+    start: Annotated[int | None, Field(ge=0)] = None
+    """
+    The first time to show, epoch ms; not in the future. Without `end`, everything up to the newest bar.
+    """
+    end: Annotated[int | None, Field(ge=0)] = None
+    """
+    The last time to show, epoch ms; not in the future. Alone, the zoom stays and the chart scrolls to it.
     """
 
 
@@ -1175,6 +1289,7 @@ class Problem(APIModel):
             "account-blocked",
             "not-found",
             "trades-not-recorded",
+            "no-open-view",
             "idempotency-in-progress",
             "precondition-failed",
             "validation-failed",

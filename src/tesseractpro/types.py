@@ -66,6 +66,8 @@ from ._generated.models import (
     Trade,
     TradingAccount,
     TradingBalance,
+    View,
+    ViewList,
 )
 from .resources.drawings import PointDict
 from .resources.trading import (
@@ -144,4 +146,6 @@ __all__ = [
     "TradingAccountDeletedEnvelope",
     "TradingAccountEnvelope",
     "TradingBalance",
+    "View",
+    "ViewList",
 ]

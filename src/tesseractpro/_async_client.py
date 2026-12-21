@@ -20,6 +20,7 @@ from .resources.drawings import AsyncDrawings, AsyncDrawingTools
 from .resources.layouts import AsyncLayouts
 from .resources.markets import AsyncMarkets
 from .resources.trading import AsyncTrading
+from .resources.views import AsyncViews
 
 __all__ = ["AsyncTesseractPro"]
 
@@ -37,6 +38,7 @@ class AsyncTesseractPro:
     me: AsyncMe
     markets: AsyncMarkets
     layouts: AsyncLayouts
+    views: AsyncViews
     drawing_tools: AsyncDrawingTools
     drawings: AsyncDrawings
     trading: AsyncTrading
@@ -68,6 +70,7 @@ class AsyncTesseractPro:
         self.me = AsyncMe(self)
         self.markets = AsyncMarkets(self)
         self.layouts = AsyncLayouts(self)
+        self.views = AsyncViews(self)
         self.drawing_tools = AsyncDrawingTools(self)
         self.drawings = AsyncDrawings(self)
         self.trading = AsyncTrading(self)
