@@ -21,6 +21,7 @@ from .resources.drawings import Drawings, DrawingTools
 from .resources.layouts import Layouts
 from .resources.markets import Markets
 from .resources.trading import Trading
+from .resources.views import Views
 
 __all__ = ["TesseractPro"]
 
@@ -39,6 +40,7 @@ class TesseractPro:
     me: Me
     markets: Markets
     layouts: Layouts
+    views: Views
     drawing_tools: DrawingTools
     drawings: Drawings
     trading: Trading
@@ -70,6 +72,7 @@ class TesseractPro:
         self.me = Me(self)
         self.markets = Markets(self)
         self.layouts = Layouts(self)
+        self.views = Views(self)
         self.drawing_tools = DrawingTools(self)
         self.drawings = Drawings(self)
         self.trading = Trading(self)

@@ -25,6 +25,8 @@ from tesseractpro.types import (
     RealtimeToken,
     TradingAccount,
     TradingBalance,
+    View,
+    ViewList,
 )
 
 from . import spec
@@ -99,6 +101,24 @@ OPERATIONS: dict[str, tuple[str, SyncCall, AsyncCall, type]] = {
         lambda c: c.layouts.charts.update(LAYOUT, "chart-1", market="ethusdt", timeframe="4h"),
         lambda c: c.layouts.charts.update(LAYOUT, "chart-1", market="ethusdt", timeframe="4h"),
         Chart,
+    ),
+    "listViews": (
+        "views.list",
+        lambda c: c.views.list(),
+        lambda c: c.views.list(),
+        ViewList,
+    ),
+    "getView": (
+        "views.get",
+        lambda c: c.views.get("current"),
+        lambda c: c.views.get("current"),
+        View,
+    ),
+    "setChartView": (
+        "views.set_range",
+        lambda c: c.views.set_range("current", span="2W"),
+        lambda c: c.views.set_range("current", span="2W"),
+        View,
     ),
     "listDrawingTools": (
         "drawing_tools.list",
