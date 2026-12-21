@@ -85,6 +85,7 @@ class ApiKeyInfo(APIModel):
             "drawings:write",
             "trading:read",
             "trading:write",
+            "scripts:read",
         ]
         | str
     ]
@@ -131,6 +132,13 @@ class RateLimits(APIModel):
     Trading writes per minute, per key; present for keys with
     `trading:write`. They also count as writes. All of the account's
     keys together get twice this.
+
+    """
+    script_checks_per_minute: int | None = None
+    """
+    Script checks (`checkScript`) per minute, per key; present for
+    keys with `scripts:read`. They do not count as writes. All of the
+    account's keys together get twice this.
 
     """
 
@@ -540,6 +548,151 @@ class DrawingToolConstant(APIModel):
     options: list[str] | None = None
     """
     Allowed values of a `select`.
+    """
+
+
+class DocHit(APIModel):
+    """
+    A page that matches a search, at the section that matches best.
+    """
+
+    book: Literal["manual", "tscript", "api"] | str
+    """
+    A book of the documentation: `manual` (the user manual), `tscript` (the TScript handbook, its reference and cookbook) or `api` (this API).
+    """
+    path: Annotated[
+        str,
+        Field(
+            examples=["reference/ta", "guides/getting-started", "add-an-indicator"],
+            pattern="^[a-z0-9][a-z0-9._/-]{0,199}$",
+        ),
+    ]
+    """
+    A page's path in its book, as in its app path `/docs/<book>/<path>`.
+    """
+    language: str
+    """
+    The language of the text that matched, `en` for the English page.
+    """
+    title: str
+    """
+    The page's title.
+    """
+    section: str | None
+    """
+    The anchor of the section that matches best; `null` for the top of the page.
+    """
+    heading: str | None
+    """
+    The heading of that section; `null` for the top of the page.
+    """
+    url: AnyUrl
+    """
+    Where the app shows the page, at that section.
+    """
+    snippet: str
+    """
+    The section's text around the first word found, at most about 200 characters.
+    """
+
+
+class DocHitList(APIModel):
+    """
+    The pages that match a search.
+    """
+
+    data: list[DocHit]
+    """
+    The pages, the best match first; empty when nothing matches.
+    """
+
+
+class DocPage(APIModel):
+    """
+    A page of the documentation.
+    """
+
+    book: Literal["manual", "tscript", "api"] | str
+    """
+    A book of the documentation: `manual` (the user manual), `tscript` (the TScript handbook, its reference and cookbook) or `api` (this API).
+    """
+    path: Annotated[
+        str,
+        Field(
+            examples=["reference/ta", "guides/getting-started", "add-an-indicator"],
+            pattern="^[a-z0-9][a-z0-9._/-]{0,199}$",
+        ),
+    ]
+    """
+    A page's path in its book, as in its app path `/docs/<book>/<path>`.
+    """
+    language: str
+    """
+    The language the page is in, `en` where it has no current translation.
+    """
+    title: str
+    """
+    The page's title.
+    """
+    lead: str
+    """
+    The page's first sentence; empty on pages without one.
+    """
+    url: AnyUrl
+    """
+    Where the app shows the page.
+    """
+    markdown: str
+    """
+    The page's text as Markdown, without its title and lead. Links
+    to other pages are app paths (`/docs/<book>/<path>#<section>`);
+    screenshots are left out.
+
+    """
+
+
+class ScriptCheckRequest(APIModel):
+    """
+    A script to check.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    source: Annotated[str, Field(max_length=200000, min_length=1)]
+    """
+    The script's TScript source.
+    """
+
+
+class ScriptDiagnostic(APIModel):
+    """
+    An error, warning or note on a part of a script.
+    """
+
+    severity: Literal["error", "warning", "info"] | str
+    """
+    `error` keeps the script from compiling; `warning` and `info` do not.
+    """
+    line: Annotated[int, Field(ge=1)]
+    """
+    The line where the part starts, from 1.
+    """
+    column: Annotated[int, Field(ge=1)]
+    """
+    The column where the part starts, from 1, in characters.
+    """
+    end_line: Annotated[int, Field(ge=1)]
+    """
+    The line where the part ends.
+    """
+    end_column: Annotated[int, Field(ge=1)]
+    """
+    The column just after the part's last character.
+    """
+    message: str
+    """
+    What is wrong, in English.
     """
 
 
@@ -1322,6 +1475,7 @@ class Problem(APIModel):
             "drawings:write",
             "trading:read",
             "trading:write",
+            "scripts:read",
         ]
         | str
         | None
@@ -1515,4 +1669,19 @@ class DrawingToolList(APIModel):
     data: list[DrawingTool]
     """
     The built-in tools, then the owner's TScript drawing tools.
+    """
+
+
+class ScriptCheck(APIModel):
+    """
+    What checking a script found.
+    """
+
+    ok: bool
+    """
+    `true` when the script has no errors: it compiles and can be saved and added to a chart.
+    """
+    diagnostics: list[ScriptDiagnostic]
+    """
+    The errors, warnings and notes, in the order the check found them; empty for a clean script.
     """

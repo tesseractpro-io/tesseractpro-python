@@ -1,0 +1,18 @@
+[
+  {
+    "severity": "error",
+    "line": 3,
+    "column": 5,
+    "end_line": 3,
+    "end_column": 21,
+    "message": "syntax error: unmatched parentheses in function call"
+  },
+  {
+    "severity": "warning",
+    "line": 3,
+    "column": 5,
+    "end_line": 3,
+    "end_column": 21,
+    "message": "ta.rsi expects at least 2 argument(s), got 1"
+  }
+]

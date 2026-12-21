@@ -11,6 +11,8 @@ import pytest
 from tesseractpro import AsyncPage, AsyncTesseractPro, SyncPage, TesseractPro
 from tesseractpro.types import (
     Chart,
+    DocHit,
+    DocPage,
     Drawing,
     DrawingTool,
     Fill,
@@ -23,6 +25,7 @@ from tesseractpro.types import (
     Position,
     Quote,
     RealtimeToken,
+    ScriptCheck,
     TradingAccount,
     TradingBalance,
     View,
@@ -301,6 +304,24 @@ OPERATIONS: dict[str, tuple[str, SyncCall, AsyncCall, type]] = {
         lambda c: c.trading.fills.list(ACCOUNT, market="btcusdt", realized=True, limit=50),
         lambda c: c.trading.fills.list(ACCOUNT, market="btcusdt", realized=True, limit=50),
         Fill,
+    ),
+    "searchDocs": (
+        "docs.search",
+        lambda c: c.docs.search("relative strength index", book="tscript", language="en", limit=5),
+        lambda c: c.docs.search("relative strength index", book="tscript", language="en", limit=5),
+        DocHit,
+    ),
+    "getDoc": (
+        "docs.get",
+        lambda c: c.docs.get("tscript", path="reference/ta", language="nl"),
+        lambda c: c.docs.get("tscript", path="reference/ta", language="nl"),
+        DocPage,
+    ),
+    "checkScript": (
+        "scripts.check",
+        lambda c: c.scripts.check('//@version=6\nindicator("RSI")\nplot(ta.rsi(close, 14))\n'),
+        lambda c: c.scripts.check('//@version=6\nindicator("RSI")\nplot(ta.rsi(close, 14))\n'),
+        ScriptCheck,
     ),
 }
 
