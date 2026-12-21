@@ -108,7 +108,8 @@ HTTP client with `close()` (`await client.close()`) or a `with` / `async with` b
 | `client.trading.fills` | `list(account_id, market=…, realized=…)` | `trading:read` |
 | `client.realtime_tokens` | `create()` | any |
 | `client.docs` | `search(query, book=…, language=…, limit=…)`, `get(book, path=…, language=…)` | any |
-| `client.scripts` | `check(source)` | `scripts:read` |
+| `client.scripts` | `list()`, `get(script_id)`, `create(name=…, source=…)`, `update(script_id, …)`, `check(source)` | `scripts:read`, `scripts:write` |
+| `client.layouts.charts.indicators` | `list(layout_id, chart_id)`, `add(layout_id, chart_id, script_id=…, inputs=…)`, `remove(layout_id, chart_id, indicator_id)`, `output(layout_id, chart_id, indicator_id, bars=…)` | `layouts:read`, `layouts:write` |
 | `client.realtime()` | `quotes(market)`, `candles(market, timeframe)`, `trades(market)`, `layouts()`, `drawings()`, `orders()`, `fills()`, `positions()`, `trading_accounts()` | per channel |
 
 Responses are Pydantic models from `tesseractpro.types`. Unknown fields are ignored and fields
