@@ -100,6 +100,8 @@ HTTP client with `close()` (`await client.close()`) or a `with` / `async with` b
 | `client.markets` | `list()`, `get(market)`, `quotes(markets)`, `candles(market, timeframe=…)`, `trades(market)` | `market:read` |
 | `client.layouts` | `list()`, `get(layout_id)` | `layouts:read` |
 | `client.layouts.charts` | `get(layout_id, chart_id)`, `update(layout_id, chart_id, market=…, timeframe=…)` | `layouts:read`, `layouts:write` |
+| `client.views` | `list()`, `get(view_id)`, `set_range(view_id, span=…)`, `add_indicator(view_id, script_id=…, inputs=…)` | `layouts:read`, `layouts:write` |
+| `client.indicators` | `list(query=…)` | `layouts:read` |
 | `client.drawing_tools` | `list()` | `drawings:read` |
 | `client.drawings` | `list(layout_id, market=…)`, `create(layout_id, …)`, `get(id)`, `update(id, …)`, `delete(id)` | `drawings:read`, `drawings:write` |
 | `client.trading.accounts` | `list()`, `create(name=…, market_type=…)`, `get(id)`, `delete(id)`, `reset(id)`, `balance(id)` | `trading:read`, `trading:write` |

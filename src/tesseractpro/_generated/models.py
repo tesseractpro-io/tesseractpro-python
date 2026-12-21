@@ -835,6 +835,56 @@ class ScriptUpdate(APIModel):
     """
 
 
+class Indicator(APIModel):
+    """
+    An indicator you can put on a chart.
+    """
+
+    script_id: UUID
+    """
+    The indicator's script, the `script_id` that `addIndicator` takes.
+    """
+    name: str
+    """
+    The indicator's name.
+    """
+    description: str
+    """
+    What the indicator shows; empty when its author gives none.
+    """
+    source: Literal["built_in", "own", "shared"] | str
+    """
+    `built_in` for an indicator by Tesseract Pro, `own` for one of your scripts, `shared` for one another user published or shared with you.
+    """
+    overlay: bool
+    """
+    The indicator draws on the price, not in a pane of its own.
+    """
+    order_flow: bool
+    """
+    The indicator reads recorded trades and draws nothing on a market without them (`MarketCapabilities.trades`).
+    """
+    inputs: list[ScriptInput]
+    """
+    The indicator's inputs with their defaults.
+    """
+
+
+class IndicatorPage(APIModel):
+    """
+    A page of indicators.
+    """
+
+    data: list[Indicator]
+    """
+    The indicators of this page, the best match first, then the built-in ones, then by name.
+    """
+    next_cursor: str | None
+    """
+    Pass as `cursor` for the next page; `null` on the last page.
+    """
+
+
 class ChartIndicator(APIModel):
     """
     An indicator on a chart.
@@ -843,6 +893,14 @@ class ChartIndicator(APIModel):
     id: str
     """
     The indicator's id on its layout.
+    """
+    layout_id: UUID
+    """
+    The layout the indicator is on.
+    """
+    chart_id: Annotated[str, Field(max_length=64, min_length=1, pattern="^[A-Za-z0-9_-]+$")]
+    """
+    The chart the indicator is on.
     """
     script_id: UUID
     """

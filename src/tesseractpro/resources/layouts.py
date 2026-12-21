@@ -41,7 +41,7 @@ def _chart_path(layout_id: str | UUID, chart_id: str) -> str:
     return f"/layouts/{path_param(layout_id)}/charts/{path_param(chart_id)}"
 
 
-def _indicator_body(script_id: str | UUID, inputs: Mapping[str, Any] | None) -> dict[str, Any]:
+def indicator_body(script_id: str | UUID, inputs: Mapping[str, Any] | None) -> dict[str, Any]:
     body: dict[str, Any] = {"script_id": str(script_id)}
     if inputs is not None:
         body["inputs"] = dict(inputs)
@@ -78,7 +78,7 @@ class Indicators:
         response = self._client._request(
             "POST",
             f"{_chart_path(layout_id, chart_id)}/indicators",
-            json=_indicator_body(script_id, inputs),
+            json=indicator_body(script_id, inputs),
             idempotency_key=idempotency_key,
             if_match=resolve_if_match(if_match),
         )
@@ -140,7 +140,7 @@ class AsyncIndicators:
         response = await self._client._request(
             "POST",
             f"{_chart_path(layout_id, chart_id)}/indicators",
-            json=_indicator_body(script_id, inputs),
+            json=indicator_body(script_id, inputs),
             idempotency_key=idempotency_key,
             if_match=resolve_if_match(if_match),
         )

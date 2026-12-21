@@ -19,6 +19,7 @@ from ._sync_realtime import Realtime
 from .resources.account import Me, RealtimeTokens
 from .resources.docs import Docs
 from .resources.drawings import Drawings, DrawingTools
+from .resources.indicators import IndicatorCatalog
 from .resources.layouts import Layouts
 from .resources.markets import Markets
 from .resources.scripts import Scripts
@@ -43,6 +44,7 @@ class TesseractPro:
     markets: Markets
     layouts: Layouts
     views: Views
+    indicators: IndicatorCatalog
     drawing_tools: DrawingTools
     drawings: Drawings
     trading: Trading
@@ -77,6 +79,7 @@ class TesseractPro:
         self.markets = Markets(self)
         self.layouts = Layouts(self)
         self.views = Views(self)
+        self.indicators = IndicatorCatalog(self)
         self.drawing_tools = DrawingTools(self)
         self.drawings = Drawings(self)
         self.trading = Trading(self)

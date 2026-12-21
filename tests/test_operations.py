@@ -17,6 +17,7 @@ from tesseractpro.types import (
     Drawing,
     DrawingTool,
     Fill,
+    Indicator,
     IndicatorOutput,
     Layout,
     LayoutSummary,
@@ -129,6 +130,18 @@ OPERATIONS: dict[str, tuple[str, SyncCall, AsyncCall, type]] = {
         lambda c: c.views.set_range("current", span="2W"),
         lambda c: c.views.set_range("current", span="2W"),
         View,
+    ),
+    "addViewIndicator": (
+        "views.add_indicator",
+        lambda c: c.views.add_indicator("current", script_id=SCRIPT, inputs={"input_0": 21}),
+        lambda c: c.views.add_indicator("current", script_id=SCRIPT, inputs={"input_0": 21}),
+        ChartIndicator,
+    ),
+    "listIndicators": (
+        "indicators.list",
+        lambda c: c.indicators.list(query="vwap"),
+        lambda c: c.indicators.list(query="vwap"),
+        Indicator,
     ),
     "listDrawingTools": (
         "drawing_tools.list",
