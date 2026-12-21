@@ -463,7 +463,7 @@ class View(APIModel):
     """
     last_active_at: AwareDatetime | None
     """
-    When the user last interacted with the tab; `null` when not yet.
+    When the user last interacted with the tab; `null` while the user has not interacted with it since it opened.
     """
 
 
@@ -500,11 +500,11 @@ class ViewRange(APIModel):
     """
     start: Annotated[int | None, Field(ge=0)] = None
     """
-    The first time to show, epoch ms; not in the future. Without `end`, everything up to the newest bar.
+    The first time to show, epoch ms; at most now. Without `end`, everything up to the newest bar.
     """
     end: Annotated[int | None, Field(ge=0)] = None
     """
-    The last time to show, epoch ms; not in the future. Alone, the zoom stays and the chart scrolls to it.
+    The last time to show, epoch ms; at most now. Alone, the zoom stays and the chart scrolls to it.
     """
 
 
