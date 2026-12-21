@@ -17,9 +17,11 @@ from ._errors import APIConnectionError, APITimeoutError, error_from_response
 from ._realtime import DEFAULT_REALTIME_TIMEOUT
 from ._sync_realtime import Realtime
 from .resources.account import Me, RealtimeTokens
+from .resources.docs import Docs
 from .resources.drawings import Drawings, DrawingTools
 from .resources.layouts import Layouts
 from .resources.markets import Markets
+from .resources.scripts import Scripts
 from .resources.trading import Trading
 from .resources.views import Views
 
@@ -45,6 +47,8 @@ class TesseractPro:
     drawings: Drawings
     trading: Trading
     realtime_tokens: RealtimeTokens
+    docs: Docs
+    scripts: Scripts
 
     def __init__(
         self,
@@ -77,6 +81,8 @@ class TesseractPro:
         self.drawings = Drawings(self)
         self.trading = Trading(self)
         self.realtime_tokens = RealtimeTokens(self)
+        self.docs = Docs(self)
+        self.scripts = Scripts(self)
 
     @property
     def base_url(self) -> str:

@@ -16,9 +16,11 @@ from ._core import (
 from ._errors import APIConnectionError, APITimeoutError, error_from_response
 from ._realtime import DEFAULT_REALTIME_TIMEOUT, AsyncRealtime
 from .resources.account import AsyncMe, AsyncRealtimeTokens
+from .resources.docs import AsyncDocs
 from .resources.drawings import AsyncDrawings, AsyncDrawingTools
 from .resources.layouts import AsyncLayouts
 from .resources.markets import AsyncMarkets
+from .resources.scripts import AsyncScripts
 from .resources.trading import AsyncTrading
 from .resources.views import AsyncViews
 
@@ -43,6 +45,8 @@ class AsyncTesseractPro:
     drawings: AsyncDrawings
     trading: AsyncTrading
     realtime_tokens: AsyncRealtimeTokens
+    docs: AsyncDocs
+    scripts: AsyncScripts
 
     def __init__(
         self,
@@ -75,6 +79,8 @@ class AsyncTesseractPro:
         self.drawings = AsyncDrawings(self)
         self.trading = AsyncTrading(self)
         self.realtime_tokens = AsyncRealtimeTokens(self)
+        self.docs = AsyncDocs(self)
+        self.scripts = AsyncScripts(self)
 
     @property
     def base_url(self) -> str:
