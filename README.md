@@ -246,7 +246,7 @@ try:
         side="buy",
         type="limit",
         quantity=quantity_from_amount(1000, price, market.lot_size),  # $1000 worth
-        price=round_to_tick(price * 0.98, market.precision),
+        price=round_to_tick(price * 0.98, market),
         leverage=10,
     )
 except OrderRejectedError as error:
@@ -262,9 +262,10 @@ except OrderRejectedError as error:
   it is. `close()` closes the whole position with a market order and never opens the other
   side; to close part of it, place a `reduce_only` order on the other side.
 - **Grid**: quantities must be whole multiples of the market's `lot_size` and prices must be
-  on its tick (`10^-precision`); the API refuses off-grid values instead of rounding them.
+  on its tick: its `tick_size` (0.25 for `es`), or `10^-precision` when that is `None`. The
+  API refuses off-grid values instead of rounding them.
   `quantity_from_amount(amount, price, lot_size)` sizes an order in dollars, rounded down to
-  the lot; `round_to_tick(price, precision)` puts a price on the tick;
+  the lot; `round_to_tick(price, market)` puts a price on the tick;
   `required_margin(quantity, price, leverage)` and
   `estimated_liquidation_price(side, entry_price, leverage)` do the panel's margin and
   liquidation arithmetic.

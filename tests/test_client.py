@@ -82,6 +82,17 @@ def test_chart_if_match_takes_a_layout(client: TesseractPro, api: MockAPI) -> No
     assert call.body == {"timeframe": "4h"}
 
 
+def test_chart_scaling(client: TesseractPro, api: MockAPI) -> None:
+    client.layouts.charts.update(
+        LAYOUT,
+        "chart-1",
+        scaling={"15m": {"mode": "locked", "ratio": 4.25}, "1h": {"mode": "auto"}},
+    )
+    assert api.calls[-1].body == {
+        "scaling": {"15m": {"mode": "locked", "ratio": 4.25}, "1h": {"mode": "auto"}}
+    }
+
+
 def test_global_field_by_its_json_name(client: TesseractPro, api: MockAPI) -> None:
     drawing = client.drawings.get(DRAWING)
     assert drawing.global_ is False

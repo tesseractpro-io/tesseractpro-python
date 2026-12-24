@@ -46,6 +46,7 @@ from ._generated.models import (
     Candle,
     Chart,
     ChartIndicator,
+    ChartScaling,
     DocHit,
     DocPage,
     Drawing,
@@ -83,6 +84,7 @@ from ._generated.models import (
     ViewList,
 )
 from .resources.drawings import PointDict
+from .resources.layouts import ChartScalingDict
 from .resources.trading import (
     NOT_GIVEN,
     MarketType,
@@ -104,6 +106,8 @@ __all__ = [
     "CandleEnvelope",
     "Chart",
     "ChartIndicator",
+    "ChartScaling",
+    "ChartScalingDict",
     "DocHit",
     "DocPage",
     "Drawing",

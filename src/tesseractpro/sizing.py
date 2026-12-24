@@ -1,8 +1,8 @@
 """Order sizing as the Trading panel does it.
 
-Orders must be on the market's grid (`lot_size`, the tick `10^-precision`); the
-API refuses off-grid values and never rounds them, so these helpers round before
-an order is placed. They compute in decimal arithmetic, so float errors such as
+Orders must be on the market's grid (its `lot_size` and its tick); the API refuses
+off-grid values and never rounds them, so these helpers round before an order is
+placed. They compute in decimal arithmetic, so float errors such as
 `0.3 / 0.1 == 2.9999999999999996` never put a value off the grid.
 
     from tesseractpro import quantity_from_amount, round_to_tick
@@ -10,13 +10,15 @@ an order is placed. They compute in decimal arithmetic, so float errors such as
     market = client.markets.get("btcusdt")
     price = client.markets.quotes("btcusdt")[0].price
     quantity = quantity_from_amount(1000, price, market.lot_size)   # $1000 worth
-    stop = round_to_tick(price * 0.98, market.precision)
+    stop = round_to_tick(price * 0.98, market)
 """
 
 from __future__ import annotations
 
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import Literal
+
+from ._generated.models import Market
 
 __all__ = [
     "estimated_liquidation_price",
@@ -52,13 +54,21 @@ def quantity_from_amount(amount: Number, price: Number, lot_size: Number) -> flo
     return float(lots * lot)
 
 
-def round_to_tick(price: Number, precision: int) -> float:
-    """A price on the market's tick (`10^-precision`, `Market.precision`), rounded to
-    the nearest tick; a price halfway between two ticks rounds up."""
+def round_to_tick(price: Number, market: Market) -> float:
+    """A price on the market's tick, rounded to the nearest one; a price halfway
+    between two ticks rounds up. The tick is the market's `tick_size`, or
+    `10^-precision` when it has none.
+
+        round_to_tick(6843.37, client.markets.get("es"))   # 6843.25, on a tick of 0.25
+    """
     price_d = _positive("price", price)
-    if precision < 0:
-        raise ValueError(f"precision must be a whole number of decimals, got {precision}")
-    return float(price_d.quantize(Decimal(1).scaleb(-precision), rounding=ROUND_HALF_UP))
+    if market.precision < 0:
+        raise ValueError(f"precision must be a whole number of decimals, got {market.precision}")
+    if market.tick_size is None:
+        tick = Decimal(1).scaleb(-market.precision)
+    else:
+        tick = _positive("tick_size", market.tick_size)
+    return float((price_d / tick).to_integral_value(rounding=ROUND_HALF_UP) * tick)
 
 
 def required_margin(quantity: Number, price: Number, leverage: Number = 1) -> float:

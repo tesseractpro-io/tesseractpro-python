@@ -8,6 +8,9 @@ from tesseractpro import (
     required_margin,
     round_to_tick,
 )
+from tesseractpro.types import Market
+
+from . import spec
 
 
 @pytest.mark.parametrize(
@@ -68,4 +71,35 @@ def test_estimated_liquidation_price_matches_the_contract_example() -> None:
     ],
 )
 def test_round_to_tick(price: float, precision: int, rounded: float) -> None:
-    assert round_to_tick(price, precision) == rounded
+    assert round_to_tick(price, _market(precision, None)) == rounded
+
+
+@pytest.mark.parametrize(
+    ("price", "precision", "tick_size", "rounded"),
+    [
+        (6843.37, 2, 0.25, 6843.25),
+        (6843.38, 2, 0.25, 6843.5),
+        # Halfway between two steps rounds up.
+        (6843.375, 2, 0.25, 6843.5),
+        (6843.5, 2, 0.25, 6843.5),
+        (4512.34, 2, 0.1, 4512.3),
+        # No float residue: 45124 * 0.1 is 4512.400000000001 in floats.
+        (4512.35, 2, 0.1, 4512.4),
+        (0.30000004, 8, 1e-7, 0.3),
+        (1234, 0, 5, 1235),
+    ],
+)
+def test_round_to_tick_of_a_market_with_its_own_price_step(
+    price: float, precision: int, tick_size: float, rounded: float
+) -> None:
+    assert round_to_tick(price, _market(precision, tick_size)) == rounded
+
+
+def test_round_to_tick_refuses_a_price_step_that_is_not_positive() -> None:
+    with pytest.raises(ValueError, match="tick_size must be a positive number"):
+        round_to_tick(1, _market(2, 0))
+
+
+def _market(precision: int, tick_size: float | None) -> Market:
+    payload = spec.fixtures("Market")[0]
+    return Market.model_validate({**payload, "precision": precision, "tick_size": tick_size})

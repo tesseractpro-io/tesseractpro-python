@@ -81,8 +81,8 @@ def main() -> None:
         position = client.trading.positions.update(
             account_id,
             market.id,
-            stop_loss_price=round_to_tick(position.entry_price * 0.98, market.precision),
-            take_profit_price=round_to_tick(position.entry_price * 1.04, market.precision),
+            stop_loss_price=round_to_tick(position.entry_price * 0.98, market),
+            take_profit_price=round_to_tick(position.entry_price * 1.04, market),
         )
         stop_loss, take_profit = position.stop_loss, position.take_profit
         if stop_loss is None or take_profit is None:
