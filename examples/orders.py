@@ -51,14 +51,14 @@ def main() -> None:
                 side="buy",
                 type="limit",
                 quantity=quantity,
-                price=round_to_tick(price * 0.98, market.precision),
+                price=round_to_tick(price * 0.98, market),
             )
             print(
                 f"placed {order.side} {order.type} {order.quantity} {order.market} at {order.price}"
             )
 
             moved = client.trading.orders.modify(
-                account_id, order.id, price=round_to_tick(price * 0.97, market.precision)
+                account_id, order.id, price=round_to_tick(price * 0.97, market)
             )
             print(f"moved to {moved.price}")
 

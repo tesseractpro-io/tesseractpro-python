@@ -357,33 +357,57 @@ class LayoutPage(APIModel):
     """
 
 
-class Chart(APIModel):
+class ChartScaling(APIModel):
     """
-    A chart of a layout.
+    How the price scale of a chart is controlled on one timeframe.
     """
 
-    id: Annotated[str, Field(max_length=64, min_length=1, pattern="^[A-Za-z0-9_-]+$")]
+    mode: Literal["auto", "locked", "free"] | str
     """
-    A chart's id, unique within its layout.
-    """
-    layout_id: UUID
-    """
-    The layout the chart belongs to.
-    """
-    market: MarketId | None
-    """
-    The market the chart shows: its own, else the layout's market (the
-    one last selected in the app on this layout); `null` when the
-    layout has no market saved yet.
+    `auto`: the chart fits the prices on screen. `locked`: the ratio
+    between price and time is fixed. `free`: the scale stays where
+    the user put it.
 
     """
-    timeframe: Timeframe | None
+    ratio: float | None
     """
-    `null` when the chart's timeframe cannot be written in the public form (below one second).
+    The locked ratio, in price units per bar: this price distance is
+    as high on screen as one bar is wide. `null` unless `mode` is
+    `locked`.
+
     """
-    placement: Literal["tiled", "floating"] | str
+
+
+Ratio = TypeAliasType("Ratio", Annotated[float, Field(ge=1e-12, le=10000000000.0)])
+"""
+The ratio to lock, in price units per bar, from 1e-12 to 1e10:
+this price distance is as high on screen as one bar is wide.
+Required with `locked`; left out or `null` with the other modes.
+
+"""
+
+
+class ChartScalingUpdate(APIModel):
     """
-    Whether the chart sits in the layout's grid or floats over it.
+    The scaling to set on one timeframe.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    mode: Literal["auto", "locked", "free"] | str
+    """
+    `auto`: the chart fits the prices on screen. `locked`: the ratio
+    between price and time is fixed at `ratio`. `free`: the scale
+    stays where it is, for the user to move.
+
+    """
+    ratio: Ratio | None = None
+    """
+    The ratio to lock, in price units per bar, from 1e-12 to 1e10:
+    this price distance is as high on screen as one bar is wide.
+    Required with `locked`; left out or `null` with the other modes.
+
     """
 
 
@@ -410,6 +434,15 @@ class ChartUpdate(APIModel):
     ] = None
     """
     The timeframe the chart shows from now on.
+    """
+    scaling: Annotated[dict[str, ChartScalingUpdate] | None, Field(min_length=1)] = None
+    """
+    The price scale of each timeframe to change, by timeframe (`15m`,
+    `1h`), for the market the chart shows, or `market` when the
+    request sets it. The timeframes must be offered in the layout's
+    space; the chart need not show them. Timeframes left out stay as
+    they are.
+
     """
 
 
@@ -1051,6 +1084,10 @@ class Drawing(APIModel):
     updated_at: AwareDatetime
     """
     When the drawing last changed.
+    """
+    alerts_wait_for_chart: bool | None = None
+    """
+    Only in the answer of `updateDrawing`, and only when `true`: alerts on this drawing are paused until a chart in the app has calculated the area they watch.
     """
 
 
@@ -1862,6 +1899,10 @@ class Market(APIModel):
     """
     The number of decimals the app shows the market's prices with.
     """
+    tick_size: float | None = None
+    """
+    The step the market's prices move in (0.25 for es, an index future); the prices of an order are whole multiples of it. `null` when it is one unit of the last decimal, `10^-precision`.
+    """
     continuous: bool
     """
     Trades around the clock (no session calendar).
@@ -1903,14 +1944,41 @@ class MarketPage(APIModel):
     """
 
 
-class Layout(LayoutSummary):
+class Chart(APIModel):
     """
-    A layout with its charts.
+    A chart of a layout.
     """
 
-    charts: list[Chart]
+    id: Annotated[str, Field(max_length=64, min_length=1, pattern="^[A-Za-z0-9_-]+$")]
     """
-    The layout's charts, tiled ones in reading order, then floating ones.
+    A chart's id, unique within its layout.
+    """
+    layout_id: UUID
+    """
+    The layout the chart belongs to.
+    """
+    market: MarketId | None
+    """
+    The market the chart shows: its own, else the layout's market (the
+    one last selected in the app on this layout); `null` when the
+    layout has no market saved yet.
+
+    """
+    timeframe: Timeframe | None
+    """
+    `null` when the chart's timeframe cannot be written in the public form (below one second).
+    """
+    placement: Literal["tiled", "floating"] | str
+    """
+    Whether the chart sits in the layout's grid or floats over it.
+    """
+    scaling: dict[str, ChartScaling]
+    """
+    How the price scale is controlled, by timeframe (`15m`, `1h`), for
+    the market the chart shows: the timeframe the chart shows and
+    every other one with a saved scaling. A timeframe that is not
+    listed is on auto. Empty when `market` is `null`.
+
     """
 
 
@@ -2037,4 +2105,15 @@ class IndicatorOutput(APIModel):
     logs: list[IndicatorLog]
     """
     The last 50 messages the script logged over the run.
+    """
+
+
+class Layout(LayoutSummary):
+    """
+    A layout with its charts.
+    """
+
+    charts: list[Chart]
+    """
+    The layout's charts, tiled ones in reading order, then floating ones.
     """

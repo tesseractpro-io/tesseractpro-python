@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import builtins
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal, TypedDict
 from uuid import UUID
 
 from .._core import parse_model, path_param, resolve_if_match
@@ -26,14 +26,31 @@ if TYPE_CHECKING:
 __all__ = ["AsyncCharts", "AsyncIndicators", "AsyncLayouts", "Charts", "Indicators", "Layouts"]
 
 
-def _chart_update(market: str | None, timeframe: str | Timeframe | None) -> dict[str, str]:
-    body: dict[str, str] = {}
+class _ChartScalingRatio(TypedDict, total=False):
+    ratio: float | None
+
+
+class ChartScalingDict(_ChartScalingRatio):
+    """The scaling to set on one timeframe: `auto`, `free`, or `locked` with its
+    `ratio` in price units per bar."""
+
+    mode: Literal["auto", "locked", "free"]
+
+
+def _chart_update(
+    market: str | None,
+    timeframe: str | Timeframe | None,
+    scaling: Mapping[str, ChartScalingDict] | None,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {}
     if market is not None:
         body["market"] = market
     if timeframe is not None:
         body["timeframe"] = _timeframe(timeframe)
+    if scaling is not None:
+        body["scaling"] = {name: dict(value) for name, value in scaling.items()}
     if not body:
-        raise ValueError("give market, timeframe or both")
+        raise ValueError("give at least one of market, timeframe and scaling")
     return body
 
 
@@ -192,15 +209,18 @@ class Charts:
         *,
         market: str | None = None,
         timeframe: str | Timeframe | None = None,
+        scaling: Mapping[str, ChartScalingDict] | None = None,
         if_match: str | Layout | Chart | None = None,
     ) -> Chart:
-        """Sets a chart's market, timeframe or both; nothing else in the layout
-        changes (`updateChart`). With `if_match` (an ETag, or a layout or chart
-        read before) the change applies only while the layout is unchanged."""
+        """Sets a chart's market, timeframe or scaling; nothing else in the layout
+        changes (`updateChart`). `scaling` holds the price scale of each timeframe
+        to change (`{"15m": {"mode": "locked", "ratio": 4.25}}`). With `if_match` (an
+        ETag, or a layout or chart read before) the change applies only while the
+        layout is unchanged."""
         response = self._client._request(
             "PATCH",
             _chart_path(layout_id, chart_id),
-            json=_chart_update(market, timeframe),
+            json=_chart_update(market, timeframe, scaling),
             if_match=resolve_if_match(if_match),
         )
         return parse_model(Chart, response)
@@ -252,15 +272,18 @@ class AsyncCharts:
         *,
         market: str | None = None,
         timeframe: str | Timeframe | None = None,
+        scaling: Mapping[str, ChartScalingDict] | None = None,
         if_match: str | Layout | Chart | None = None,
     ) -> Chart:
-        """Sets a chart's market, timeframe or both; nothing else in the layout
-        changes (`updateChart`). With `if_match` (an ETag, or a layout or chart
-        read before) the change applies only while the layout is unchanged."""
+        """Sets a chart's market, timeframe or scaling; nothing else in the layout
+        changes (`updateChart`). `scaling` holds the price scale of each timeframe
+        to change (`{"15m": {"mode": "locked", "ratio": 4.25}}`). With `if_match` (an
+        ETag, or a layout or chart read before) the change applies only while the
+        layout is unchanged."""
         response = await self._client._request(
             "PATCH",
             _chart_path(layout_id, chart_id),
-            json=_chart_update(market, timeframe),
+            json=_chart_update(market, timeframe, scaling),
             if_match=resolve_if_match(if_match),
         )
         return parse_model(Chart, response)
