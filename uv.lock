@@ -170,16 +170,16 @@ wheels = [
 
 [[package]]
 name = "centrifuge-python"
-version = "0.7.0"
+version = "0.7.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "protobuf" },
     { name = "websockets", version = "16.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "websockets", version = "17.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5b/86/c25886d114d2030af6b3c316ad6d73d429a22f818f06f2c2f6c65710ab68/centrifuge_python-0.7.0.tar.gz", hash = "sha256:11252b45c3f6b6104cfb07fb0fcfc9d2d62832d2af14715dd16fdc5e9c6e5964", size = 97038, upload-time = "2026-10-20T20:05:08.455Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c8/9a/d3becf7df41d6cfe94086d08d612a4e479c000ea78eafa14815fb4859de3/centrifuge_python-0.7.1.tar.gz", hash = "sha256:6f90978a49048cd838446b8ee80dd563792b0b45cb1776f6964f3367764a0319", size = 105700, upload-time = "2026-12-27T11:34:19.597Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/74/b4/2c508b18972448fc80e035cb82c435719fe81ba830a604f00dc4fc18fc86/centrifuge_python-0.7.0-py3-none-any.whl", hash = "sha256:a60741e28d34644aa4b5a7b58ab04d36941821512177ce7e04c45b1b887588e8", size = 44461, upload-time = "2026-10-20T20:05:07.4Z" },
+    { url = "https://files.pythonhosted.org/packages/78/5a/3891b63c7cba33947514c4a355aa5c8bab276abf3331227a33653fe8e978/centrifuge_python-0.7.1-py3-none-any.whl", hash = "sha256:6452dcd2e5dedc470aa7cc9be6321a961ba84cbc0c073da00a079a8442e86f05", size = 44940, upload-time = "2026-12-27T11:34:18.558Z" },
 ]
 
 [[package]]
@@ -1456,7 +1456,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "centrifuge-python", specifier = ">=0.7,<0.8" },
+    { name = "centrifuge-python", specifier = ">=0.7.1,<0.8" },
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "typing-extensions", specifier = ">=4.12" },
